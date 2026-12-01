@@ -1,9 +1,9 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=10864b0f01'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=10864b0f01'
-import { features } from './features.js?v=10864b0f01'
-import { answerRows } from './triage.js?v=10864b0f01'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=10864b0f01'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=10864b0f01'
+import { CharacterCount } from './govuk-frontend.min.js?v=b1e09ca47e'
+import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=b1e09ca47e'
+import { features } from './features.js?v=b1e09ca47e'
+import { answerRows } from './triage.js?v=b1e09ca47e'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=b1e09ca47e'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=b1e09ca47e'
 
 // The admin pages. The real service has an Admin page for the amp_admin app role, with nothing on it
 // yet, and no cross-user reads. The admin dashboard feature is a read-only design on top: made-up
