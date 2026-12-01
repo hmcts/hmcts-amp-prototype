@@ -106,14 +106,6 @@ export function decisionEmail (request, decision, link) {
         ${reference}
         ${note}
         <p class="govuk-body">Reply to this email with the information. <a class="govuk-link" href="${link}">View your request</a>.</p>`
-    },
-    IN_REVIEW: {
-      subject: `Your request is being reviewed: ${request.reference}`,
-      body: `
-        <p class="govuk-body">The Data Access Team have started reviewing your request for ${what}.</p>
-        ${reference}
-        ${note}
-        <p class="govuk-body"><a class="govuk-link" href="${link}">View your request</a>.</p>`
     }
   }
   return bodies[decision.status]

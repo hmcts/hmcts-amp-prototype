@@ -315,8 +315,7 @@ const DECISION_KEY = 'ampPrototypeDecisionRecorded'
 const DECISIONS = [
   { value: 'APPROVED', text: 'Approved', hint: 'The requester can then sign in and get production credentials.' },
   { value: 'MORE_INFORMATION_NEEDED', text: 'More information needed', hint: 'Say what you need in the message.' },
-  { value: 'DECLINED', text: 'Declined', hint: 'Say why in the message.' },
-  { value: 'IN_REVIEW', text: 'In review', hint: 'You have started reviewing it.' }
+  { value: 'DECLINED', text: 'Declined', hint: 'Say why in the message.' }
 ]
 
 function renderDecision (found, owner, perApi) {

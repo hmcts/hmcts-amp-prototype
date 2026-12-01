@@ -1,6 +1,6 @@
-import { applications, productionRequests, productionCredentials, user } from './store.js?v=b1e09ca47e'
-import { features } from './features.js?v=b1e09ca47e'
-import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=b1e09ca47e'
+import { applications, productionRequests, productionCredentials, user } from './store.js?v=792974e397'
+import { features } from './features.js?v=792974e397'
+import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=792974e397'
 
 // Phase 2: getting production credentials yourself (feature 'production-credentials-self-serve').
 // Not in the real service, where nothing moves a request on from Submitted and production
@@ -106,14 +106,6 @@ export function decisionEmail (request, decision, link) {
         ${reference}
         ${note}
         <p class="govuk-body">Reply to this email with the information. <a class="govuk-link" href="${link}">View your request</a>.</p>`
-    },
-    IN_REVIEW: {
-      subject: `Your request is being reviewed: ${request.reference}`,
-      body: `
-        <p class="govuk-body">The Data Access Team have started reviewing your request for ${what}.</p>
-        ${reference}
-        ${note}
-        <p class="govuk-body"><a class="govuk-link" href="${link}">View your request</a>.</p>`
     }
   }
   return bodies[decision.status]

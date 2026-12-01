@@ -1,4 +1,4 @@
-import featureList from './feature-list.js?v=b1e09ca47e'
+import featureList from './feature-list.js?v=792974e397'
 
 // Phase 2 features can be switched on and off, so the prototype can show "feature X but not
 // feature Y". The list and each feature's default come from src/data/features.json, written
