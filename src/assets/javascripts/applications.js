@@ -291,57 +291,87 @@ async function watchAccess (id, container) {
 }
 
 // One API's page: applications/api.njk in the real service, with the key behind Show subscription key.
+// Phase 2, getting production credentials yourself: with environment=production it shows the API's
+// production subscription key instead, and goes back to the application page's Production section.
 function renderApi (application) {
-  const api = application.apis.find(item => item.value === query('api'))
+  const production = query('environment') === 'production' && selfServe()
+  const apis = production ? ((application.production && application.production.apis) || []) : application.apis
+  const api = apis.find(item => item.value === query('api'))
+  const page = `../detail/?id=${application.id}${production ? '#production' : ''}`
   if (!api) {
-    window.location.href = `../detail/?id=${application.id}`
+    window.location.href = page
     return
   }
-  document.title = `${api.text} - ${application.name} - HMCTS API Marketplace - GOV.UK`
+  document.title = `${api.text}${production ? ' (production)' : ''} - ${application.name} - HMCTS API Marketplace - GOV.UK`
   document.querySelectorAll('[data-application-name]').forEach(el => { el.textContent = application.name })
   set('api-title', api.text)
   const details = document.getElementById('api-details')
   if (details) {
     details.innerHTML =
       row('API', `<a class="govuk-link" href="../../../api-catalogue/${encodeURIComponent(api.value)}/">${escapeHtml(api.text)}</a>`) +
-      row('Subscribed', formatDate(api.subscribedAt || application.createdAt))
+      (production
+        ? row('Environment', 'Production') + row('Production access from', formatDate(api.createdAt))
+        : row('Subscribed', formatDate(api.subscribedAt || application.createdAt)))
   }
-  set('subscription-key', subscriptionKey(application, api))
+  set('subscription-key', production ? api.subscriptionKey : subscriptionKey(application, api))
+  if (production) {
+    const summary = document.querySelector('#show-subscription-key .govuk-details__summary-text')
+    if (summary) summary.textContent = 'Show production subscription key'
+  }
   const crumbs = document.querySelectorAll('.govuk-breadcrumbs__link')
   const last = crumbs[crumbs.length - 1]
-  if (last) { last.textContent = application.name; last.setAttribute('href', `../detail/?id=${application.id}`) }
+  if (last) { last.textContent = application.name; last.setAttribute('href', page) }
   const back = document.getElementById('back-to-application')
-  if (back) back.setAttribute('href', `../detail/?id=${application.id}`)
+  if (back) back.setAttribute('href', page)
 }
 
 // applications/instructions.njk in the real service, folded away under each API. The tenant and
 // secret stay placeholders. The real reference link goes to the developer portal; the prototype's
 // APIs are made up, so it goes to the API's catalogue page instead.
-function instructionsHtml (application, api) {
+// Phase 2, getting production credentials yourself: the same for production, with the production
+// client ID ('production' as `environment`). The ids then start with production- so both can be on the page.
+function instructionsHtml (clientId, api, environment) {
   const scope = `${publisherId(api.value)}/.default`
   const title = escapeHtml(api.text)
+  const production = environment === 'production'
+  const id = name => `${production ? 'production-' : ''}${name}-${api.value}`
   return `
-    <details class="govuk-details govuk-!-margin-bottom-0" id="api-instructions-${api.value}">
+    <details class="govuk-details govuk-!-margin-bottom-0" id="${id('api-instructions')}">
       <summary class="govuk-details__summary">
         <span class="govuk-details__summary-text">How to get an access token and call ${title}</span>
       </summary>
       <div class="govuk-details__text">
         <dl class="govuk-summary-list">
-          ${row('Publisher ID (scope)', `<span class="apim-credential" id="publisher-id-${api.value}">${publisherId(api.value)}</span>`)}
+          ${row('Publisher ID (scope)', `<span class="apim-credential" id="${id('publisher-id')}">${publisherId(api.value)}</span>`)}
         </dl>
         <h3 class="govuk-heading-s">Get an access token</h3>
-        <p class="govuk-body">Request a token from Microsoft Entra ID with the OAuth 2.0 client credentials flow:</p>
-        <pre class="apim-code" id="token-request-${api.value}"><code>curl --request POST \\
+        <p class="govuk-body">Request a token from Microsoft Entra ID with the OAuth 2.0 client credentials flow${production ? ', using your production client ID and secret' : ''}:</p>
+        <pre class="apim-code" id="${id('token-request')}"><code>curl --request POST \\
   --url https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token \\
   --header 'Content-Type: application/x-www-form-urlencoded' \\
   --data grant_type=client_credentials \\
-  --data client_id=${application.clientId} \\
+  --data client_id=${clientId} \\
   --data 'client_secret=&lt;client_secret&gt;' \\
   --data scope=${scope}</code></pre>
-        <h3 class="govuk-heading-s">Run try it now in developer portal</h3>
-        <p class="govuk-body"><a class="govuk-link" id="api-reference-${api.value}" href="../../../api-catalogue/${api.value}/" rel="noreferrer noopener" target="_blank">${title} API reference (opens in new tab)</a></p>
+        <h3 class="govuk-heading-s">Run ${production ? 'production' : 'try it now'} in developer portal</h3>
+        <p class="govuk-body"><a class="govuk-link" id="${id('api-reference')}" href="../../../api-catalogue/${api.value}/" rel="noreferrer noopener" target="_blank">${title} API reference (opens in new tab)</a></p>
       </div>
     </details>`
+}
+
+// An API's table rows on the application page: its name and View subscription key link, then how
+// to call it folded away underneath. Try it now and Production use the same layout.
+function apiRows (application, apis, environment) {
+  const production = environment === 'production'
+  const clientId = production ? application.production.clientId : application.clientId
+  return apis.map(api => `
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell">${escapeHtml(api.text)}</td>
+        <td class="govuk-table__cell"><a class="govuk-link" href="../api/?id=${application.id}&api=${encodeURIComponent(api.value)}${production ? '&environment=production' : ''}">View subscription key<span class="govuk-visually-hidden"> for ${escapeHtml(api.text)}${production ? ' in production' : ''}</span></a></td>
+      </tr>
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell" colspan="2">${instructionsHtml(clientId, api, environment)}</td>
+      </tr>`).join('')
 }
 
 function renderDetail (application) {
@@ -374,14 +404,13 @@ function renderDetail (application) {
   if (table && rows && empty) {
     table.hidden = !application.apis.length
     empty.hidden = application.apis.length > 0
-    rows.innerHTML = application.apis.map(api => `
-      <tr class="govuk-table__row">
-        <td class="govuk-table__cell">${escapeHtml(api.text)}</td>
-        <td class="govuk-table__cell"><a class="govuk-link" href="../api/?id=${application.id}&api=${encodeURIComponent(api.value)}">View subscription key<span class="govuk-visually-hidden"> for ${escapeHtml(api.text)}</span></a></td>
-      </tr>
-      <tr class="govuk-table__row">
-        <td class="govuk-table__cell" colspan="2">${instructionsHtml(application, api)}</td>
-      </tr>`).join('')
+    rows.innerHTML = apiRows(application, application.apis)
+  }
+
+  // Phase 2, getting production credentials yourself: the production APIs in the same layout.
+  const productionRows = document.getElementById('production-apis-rows')
+  if (productionRows && selfServe() && application.production) {
+    productionRows.innerHTML = apiRows(application, application.production.apis, 'production')
   }
 
   const request = productionRequests.forApplication(application.id)

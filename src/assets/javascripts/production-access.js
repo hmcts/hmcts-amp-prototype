@@ -203,8 +203,7 @@ function renderApplicationProduction () {
     row('Client secret', `<span class="apim-credential" id="production-masked-secret">${maskedSecret(production)}</span><br><span class="govuk-hint">Shown once, on ${formatDate(production.secretCreatedAt)}.</span>`,
       regenerate ? { href: `../production/regenerate/?id=${application.id}`, text: 'Regenerate', hidden: 'production client secret', id: 'regenerate-production-secret' } : none) +
     row('Created', formatDate(production.createdAt), none)
-  document.getElementById('production-keys').innerHTML = production.apis.map(api =>
-    row(api.text, `<span class="apim-credential">${api.subscriptionKey}</span>`)).join('')
+  // The Production APIs table under these is filled in by applications.js, like Try it now's.
 }
 
 // Like the Try it now secret: its first 3 characters, then ****. Credentials made by an older
