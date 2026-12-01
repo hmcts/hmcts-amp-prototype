@@ -65,6 +65,14 @@
   background-color: govuk-colour('light-grey');
 }
 
+// The APIs tables on an application's page hold those example requests in a full-width row. A
+// fixed layout keeps the table to the column's width, so a request scrolls inside its block
+// rather than stretch the table past the column, a tab or a card.
+#application-apis,
+#production-apis {
+  table-layout: fixed;
+}
+
 .cookie-preference-success {
   display: none;
 }
