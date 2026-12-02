@@ -1,0 +1,52 @@
+{% extends "template.njk" %}
+
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% set pageTitle = "Production credentials request - HMCTS API Marketplace - GOV.UK" %}
+{% set section = "admin" %}
+{% set breadcrumbs = [
+  { text: "Home", href: "/" },
+  { text: "Admin", href: "/admin" },
+  { text: "Production credentials requests", href: "/admin/production-requests" }
+] %}
+
+{# As the real service's admin/production-request.njk, at ?reference= rather than
+   /admin/production-requests/:reference. admin.js fills it in. #}
+{% block content %}
+{% include "admin/denied.njk" %}
+
+<div id="admin-content" hidden>
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <span class="govuk-caption-l">Production credentials request</span>
+      <h1 class="govuk-heading-xl" id="admin-heading"></h1>
+
+      <p class="govuk-body">
+        Status: <strong class="govuk-tag govuk-tag--blue apim-tag--nowrap" id="request-status"></strong>
+        <br>Submitted <span id="admin-request-submitted"></span>
+      </p>
+
+      <h2 class="govuk-heading-m">Who asked</h2>
+      {{ govukSummaryList({ rows: [], attributes: { id: "request-who-asked" } }) }}
+
+      {# Phase 2, production requests for each API: each API's own status. #}
+      <div data-feature="production-request-per-api" hidden>
+        <h2 class="govuk-heading-m">APIs in this request</h2>
+        <dl class="govuk-summary-list" id="admin-request-apis"></dl>
+      </div>
+
+      <h2 class="govuk-heading-m">Their answers</h2>
+      {{ govukSummaryList({ rows: [], attributes: { id: "request-answers" } }) }}
+    </div>
+  </div>
+
+  {# Phase 2, getting production credentials yourself: an admin records the decision here, which
+     emails the requester, and sees the history. admin.js builds both. #}
+  <div data-feature="production-credentials-self-serve" hidden>
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-two-thirds" id="admin-request-decision"></div>
+    </div>
+    <div id="admin-request-history"></div>
+  </div>
+</div>
+{% endblock %}

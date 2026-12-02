@@ -2,7 +2,7 @@
 <html lang="en" class="govuk-template govuk-template--rebranded">
   <head>
     <meta charset="utf-8">
-    <title>Users - Admin - HMCTS API Marketplace - GOV.UK</title>
+    <title>Users - HMCTS API Marketplace - GOV.UK</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1d70b8">
 
@@ -14,7 +14,7 @@
     
       
   
-  <link href="../../assets/main.css?v=792974e397" rel="stylesheet">
+  <link href="../../assets/main.css?v=3157545dc2" rel="stylesheet">
 
       </head>
   <body class="govuk-template__body">
@@ -222,8 +222,7 @@ data-module="govuk-service-navigation"
 </nav>
 
           <main class="govuk-main-wrapper" id="main-content">
-          <div data-feature-page="admin-dashboard">
-
+          
 <div id="admin-denied" hidden>
   <h1 class="govuk-heading-xl">Page not found</h1>
   <p class="govuk-body-m">If you typed the web address, check it is correct.</p>
@@ -231,25 +230,29 @@ data-module="govuk-service-navigation"
 </div>
 
 <div id="admin-content" hidden>
-  <h1 class="govuk-heading-xl">Users</h1>
-  <p class="govuk-body">Everyone who has registered, newest first.</p>
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <h1 class="govuk-heading-xl">Users</h1>
 
-  <form method="get" action="../../admin/users/" novalidate>
-      <div class="govuk-form-group">
+      <p class="govuk-body">Everyone who has registered, newest first.</p>
+
+      <form method="get" action="../../admin/users/" role="search" novalidate>
+          <div class="govuk-form-group">
   <label class="govuk-label govuk-label--s" for="q">
     Search by name or email
   </label>
-  <input                                                                                                                                                                                                                                                                                                                                                           class="govuk-input govuk-!-width-one-half" id="q" name="q" type="text" spellcheck="false">
+  <input                                                                                                                                                                                                                                                                                                                                             class="govuk-input govuk-!-width-one-half" id="q" name="q" type="search">
 </div>
 
-              <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button"                                               id="users-search">
+                  <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button"                                               id="users-search">
   Search
 </button>
-  </form>
+      </form>
 
-  <p class="govuk-body" id="admin-results-count"></p>
-  <div id="admin-users"></div>
-</div>
+      <p class="govuk-body" id="users-count"></p>
+      <div id="admin-users"></div>
+    </div>
+  </div>
 </div>
         </main>
       </div>
@@ -351,6 +354,6 @@ data-module="govuk-service-navigation"
 
 
       
-  <script type="module" src="../../assets/main.js?v=792974e397"></script>
+  <script type="module" src="../../assets/main.js?v=3157545dc2"></script>
   </body>
 </html>

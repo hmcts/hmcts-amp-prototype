@@ -58,8 +58,8 @@
   { "view": "admin/users/detail.njk",         "url": "/admin/users/detail/" },
   { "view": "admin/applications/index.njk",   "url": "/admin/applications/" },
   { "view": "admin/applications/detail.njk",  "url": "/admin/applications/detail/" },
-  { "view": "admin/requests/index.njk",       "url": "/admin/requests/" },
-  { "view": "admin/requests/detail.njk",      "url": "/admin/requests/detail/" },
+  { "view": "admin/production-requests/index.njk",  "url": "/admin/production-requests/" },
+  { "view": "admin/production-requests/detail.njk", "url": "/admin/production-requests/detail/" },
 
   { "view": "prototype-settings.njk", "url": "/prototype-settings/" }
 ]

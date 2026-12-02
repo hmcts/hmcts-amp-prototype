@@ -115,14 +115,15 @@ export const applications = {
 }
 
 const REQUESTS_KEY = 'ampPrototypeProductionRequests'
-// The backend's reference alphabet: no 0, 1, I or O, so a reference can be read out.
+// The backend's reference alphabet: no 0, 1, I or O, so a reference can be read out. References
+// start AMP- as in the real service since AMP-1540; requests made before that keep their PCR- one.
 const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 function newReference () {
   const suffix = Array.from(crypto.getRandomValues(new Uint8Array(8)))
     .map(b => REFERENCE_ALPHABET[b % REFERENCE_ALPHABET.length])
     .join('')
-  return 'PCR-' + suffix
+  return 'AMP-' + suffix
 }
 
 // Production credentials requests. The real service stores them in the backend, which allows
