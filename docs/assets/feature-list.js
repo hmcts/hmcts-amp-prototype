@@ -1,11 +1,5 @@
 export default [
   {
-    "id": "admin-dashboard",
-    "name": "Admin dashboard",
-    "description": "A read-only view for the Marketplace Team of every registered user, application and production credentials request, on the Admin page that admins already see.",
-    "default": false
-  },
-  {
     "id": "production-request-per-api",
     "name": "Production requests for each API",
     "description": "A production credentials request covers the APIs you choose, and each API gets its own outcome, because the Data Access Team review each API in an application. You can ask for more of an application's APIs later, with your earlier answers filled in. On the application page, the Production section lists the APIs in a table with each one's status and what you can do next, and its production subscription key folded under it once made.",
@@ -14,10 +8,7 @@ export default [
   {
     "id": "production-credentials-self-serve",
     "name": "Get production credentials yourself",
-    "description": "Admins, who include the Data Access Team, record the decision on a production request on the Admin pages. The requester is emailed, signs in and generates their own production credentials, with the client secret shown once.",
-    "requires": [
-      "admin-dashboard"
-    ],
+    "description": "Admins, who include the Data Access Team, record the decision on a production request on its Admin page. The requester is emailed, signs in and generates their own production credentials, with the client secret shown once.",
     "default": false
   },
   {
@@ -29,7 +20,7 @@ export default [
   {
     "id": "regenerate-client-secret",
     "name": "Regenerate client secrets",
-    "description": "A Regenerate link beside the client secret on the application page makes a new secret, which is shown once; the old one stops working straight away. For Try it now, and for production too when 'Get production credentials yourself' is on. The real service had this for Try it now until October 2026, when it was taken out because the backend has no way to replace a secret.",
+    "description": "A Regenerate link beside the client secret on the application page makes a new secret, which is shown once; the old one stops working straight away. For Try it now, and for production too when 'Get production credentials yourself' is on. The real service had this for Try it now until October 2026, when it was taken out because the backend had no way to replace a secret. Since 1 December 2026 the backend can again (AMP-1404), but no page uses it yet.",
     "default": false
   }
 ]

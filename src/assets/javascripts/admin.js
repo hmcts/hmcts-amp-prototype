@@ -5,10 +5,10 @@ import { answerRows } from './triage.js'
 import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js'
 import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js'
 
-// The admin pages. The real service has an Admin page for the amp_admin app role, with nothing on it
-// yet, and no cross-user reads. The admin dashboard feature is a read-only design on top: made-up
-// users, applications and requests from admin-seed.json, plus the example user's own
-// applications and requests from this browser.
+// The admin pages, as the real service's AdminController renders them for the amp_admin app role:
+// read-only lists of every user, application and production credentials request. The real service
+// reads them from the backend; here they are made-up users, applications and requests from
+// admin-seed.json, plus the example user's own applications and requests from this browser.
 
 const STATUS_TEXT = {
   SUBMITTED: 'Submitted',
@@ -86,14 +86,9 @@ async function loadData () {
   }
 }
 
-// Relative links, so the pages work from the GitHub Pages subdirectory. `depth` is how many
-// folders below /admin/ the current page is.
-function adminLink (depth, path) {
-  return '../'.repeat(depth) + path
-}
-
 function table (caption, head, rows, emptyText) {
-  if (!rows.length) return `<p class="govuk-body">${escapeHtml(emptyText)}</p>`
+  // As the real lists, an empty one shows only its count; an empty table on a detail page says why.
+  if (!rows.length) return emptyText ? `<p class="govuk-body">${escapeHtml(emptyText)}</p>` : ''
   // Wide tables scroll inside a focusable region on a phone rather than widen the page.
   return `
     <div class="app-table-scroll" role="region" aria-label="${escapeHtml(caption)}" tabindex="0">
@@ -125,39 +120,34 @@ function statusTag (status) {
   return escapeHtml(STATUS_TEXT[status] || status)
 }
 
-function setHeading (text, titlePrefix) {
+// The real service titles a detail page with its name or reference alone.
+function setHeading (text, titleText) {
   document.getElementById('admin-heading').textContent = text
-  document.title = `${text} - ${titlePrefix} - Admin - HMCTS API Marketplace - GOV.UK`
+  document.title = `${titleText || text} - HMCTS API Marketplace - GOV.UK`
 }
 
-function notFound (what, backHref) {
-  document.getElementById('admin-content').innerHTML = `
-    <h1 class="govuk-heading-xl">${escapeHtml(what)} not found</h1>
-    <p class="govuk-body">${link(backHref, 'Go back to the list')}</p>`
+// An unknown id or reference gets the not found page, as in the real service.
+function notFound () {
+  document.getElementById('admin-content').innerHTML = document.getElementById('admin-denied').innerHTML
+  document.title = 'Page not found - HMCTS API Marketplace - GOV.UK'
 }
 
-function requestsTable (data, requests, depth, emptyText) {
-  return table('Production credentials requests', ['Reference', 'Application', 'Organisation', 'Submitted', 'Status'],
-    requests.map(r => [
-      link(adminLink(depth, `requests/detail/?reference=${r.reference}`), r.reference, 'apim-reference'),
-      link(adminLink(depth, `applications/detail/?id=${r.applicationId}`), r.applicationName),
-      escapeHtml(r.organisation),
-      formatDate(r.submittedAt),
-      features.isOn(FEATURE) && Array.isArray(r.apiItems) ? escapeHtml(statusSummary(r)) : statusTag(r.status)
-    ]), emptyText)
+function requestStatus (r) {
+  return features.isOn(FEATURE) && Array.isArray(r.apiItems) ? escapeHtml(statusSummary(r)) : statusTag(r.status)
 }
 
 function renderOverview (data) {
   const counts = [
     [data.users.length, 'registered user', 'registered users', 'users/'],
     [data.applications.length, 'application', 'applications', 'applications/'],
-    [data.requests.length, 'production request', 'production requests', 'requests/']
+    [data.requests.length, 'production request', 'production requests', 'production-requests/']
   ]
-  document.getElementById('admin-counts').innerHTML = counts.map(([count, one, many, href]) => `
+  const ids = ['count-users', 'count-applications', 'count-production-requests']
+  document.getElementById('admin-counts').innerHTML = counts.map(([count, one, many, href], i) => `
     <div class="govuk-grid-column-one-third">
       <p class="govuk-body">
-        <a class="govuk-link govuk-link--no-visited-state" href="${href}">
-          <span class="govuk-heading-xl govuk-!-margin-bottom-1">${count}</span>
+        <a class="govuk-link govuk-link--no-visited-state" href="${href}" id="${ids[i]}">
+          <span class="govuk-!-font-size-48 govuk-!-font-weight-bold govuk-!-display-block">${count}</span>
           ${escapeHtml(count === 1 ? one : many)}
         </a>
       </p>
@@ -171,9 +161,7 @@ function renderUsers (data) {
     .filter(u => !term || u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term))
     .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
 
-  document.getElementById('admin-results-count').textContent = term
-    ? `${plural(matching.length, 'user matches', 'users match')} “${query('q').trim()}”.`
-    : `${plural(matching.length, 'user', 'users')}.`
+  document.getElementById('users-count').textContent = `${plural(matching.length, 'user', 'users')}.`
 
   document.getElementById('admin-users').innerHTML = table('Registered users',
     ['Name', 'Email', 'Joined', 'Last signed in', 'Applications'],
@@ -183,14 +171,14 @@ function renderUsers (data) {
       formatDate(u.createdAt),
       formatDate(u.lastLoginAt),
       String(data.applications.filter(a => a.ownerId === u.id).length)
-    ]), 'No users match. Try a different name or email.')
+    ]), '')
 }
 
 function renderUser (data) {
   const found = data.user(query('id'))
-  if (!found) { notFound('User', '../'); return }
+  if (!found) { notFound(); return }
 
-  setHeading(found.name, 'Users')
+  setHeading(found.name)
   document.getElementById('admin-user-details').innerHTML = summaryRows([
     ['Name', escapeHtml(found.name)],
     ['Email', escapeHtml(found.email)],
@@ -202,15 +190,25 @@ function renderUser (data) {
 
   const owned = data.applications.filter(a => a.ownerId === found.id)
   document.getElementById('admin-user-applications').innerHTML = table('Applications', ['Application', 'APIs', 'Created'],
-    owned.map(a => [link(`../../applications/detail/?id=${a.id}`, a.name), plural(a.apis.length, 'API', 'APIs'), formatDate(a.createdAt)]),
-    'This user has no applications.')
+    owned.map(a => [escapeHtml(a.name), plural(a.apis.length, 'API', 'APIs'), formatDate(a.createdAt)]),
+    'This user has not created any applications.')
 
-  document.getElementById('admin-user-requests').innerHTML =
-    requestsTable(data, data.requests.filter(r => r.ownerId === found.id), 2, 'This user has not asked for production credentials.')
+  document.getElementById('admin-user-requests').innerHTML = table('Production credentials requests',
+    ['Reference', 'Application', 'Status', 'Submitted'],
+    data.requests.filter(r => r.ownerId === found.id).map(r => [
+      link(`../../production-requests/detail/?reference=${r.reference}`, r.reference, 'apim-reference'),
+      escapeHtml(r.applicationName),
+      requestStatus(r),
+      formatDate(r.submittedAt)
+    ]), 'This user has not asked for production credentials.')
 }
 
 function renderApplications (data) {
   const sorted = data.applications.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+  if (!sorted.length) {
+    document.getElementById('admin-applications').innerHTML = '<p class="govuk-body" id="applications-none">No applications have been created yet.</p>'
+    return
+  }
   document.getElementById('admin-applications').innerHTML = table('Applications',
     ['Application', 'Owner', 'APIs', 'Created', 'Production credentials'],
     sorted.map(a => {
@@ -221,32 +219,34 @@ function renderApplications (data) {
         owner ? link(`../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name) : 'Not known',
         plural(a.apis.length, 'API', 'APIs'),
         formatDate(a.createdAt),
-        request ? link(`../requests/detail/?reference=${request.reference}`, 'Requested') : 'Not requested'
+        request
+          ? `<a class="govuk-link" href="detail/?id=${a.id}#production-credentials-request">Requested<span class="govuk-visually-hidden"> for ${escapeHtml(a.name)}</span></a>`
+          : 'Not requested'
       ]
-    }), 'There are no applications yet.')
+    }), '')
 }
 
 function renderApplication (data) {
   const found = data.application(query('id'))
-  if (!found) { notFound('Application', '../'); return }
+  if (!found) { notFound(); return }
 
-  setHeading(found.name, 'Applications')
+  setHeading(found.name)
   const owner = data.user(found.ownerId)
   document.getElementById('admin-application-details').innerHTML = summaryRows([
     ['Application name', escapeHtml(found.name)],
     ['Owner', owner ? `${link(`../../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name)}<br>${escapeHtml(owner.email)}` : 'Not known'],
     ['Created', formatDate(found.createdAt)],
-    ['Client ID', `<span class="apim-credential">${escapeHtml(found.clientId)}</span>`]
+    ['Client ID', `<span class="apim-credential" id="client-id">${escapeHtml(found.clientId)}</span>`]
   ])
 
   document.getElementById('admin-application-apis').innerHTML = found.apis.length
-    ? `<ul class="govuk-list govuk-list--bullet">${found.apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
-    : '<p class="govuk-body">This application has no APIs.</p>'
+    ? `<ul class="govuk-list govuk-list--bullet" id="application-apis">${found.apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
+    : '<p class="govuk-body">This application does not use any APIs yet.</p>'
 
   const request = data.requests.find(r => r.applicationId === found.id)
   document.getElementById('admin-application-request').innerHTML = request
-    ? `<dl class="govuk-summary-list">${summaryRows([
-      ['Reference', link(`../../requests/detail/?reference=${request.reference}`, request.reference, 'apim-reference')],
+    ? `<dl class="govuk-summary-list" id="application-production-request">${summaryRows([
+      ['Reference', link(`../../production-requests/detail/?reference=${request.reference}`, request.reference, 'apim-reference')],
       ['Status', statusTag(request.status)],
       ['Submitted', formatDate(request.submittedAt)]
     ])}</dl>`
@@ -260,50 +260,52 @@ function renderRequests (data) {
     .filter(r => !status || r.status === status)
     .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
 
-  document.getElementById('admin-results-count').textContent = status
-    ? `${plural(matching.length, 'request', 'requests')} with the status ${STATUS_TEXT[status] || status}.`
-    : `${plural(matching.length, 'request', 'requests')}.`
+  document.getElementById('requests-count').textContent = `${plural(matching.length, 'request', 'requests')}.`
 
-  document.getElementById('admin-requests').innerHTML =
-    requestsTable(data, matching, 1, 'No requests have this status.')
+  document.getElementById('admin-requests').innerHTML = table('Production credentials requests',
+    ['Reference', 'Application', 'Organisation', 'Submitted', 'Status'],
+    matching.map(r => [
+      link(`detail/?reference=${r.reference}`, r.reference, 'apim-reference'),
+      data.application(r.applicationId) ? link(`../applications/detail/?id=${r.applicationId}`, r.applicationName) : escapeHtml(r.applicationName),
+      escapeHtml(r.organisation),
+      formatDate(r.submittedAt),
+      requestStatus(r)
+    ]), '')
 }
 
 function renderRequest (data) {
   const found = data.request(query('reference'))
-  if (!found) { notFound('Request', '../'); return }
+  if (!found) { notFound(); return }
 
-  setHeading(found.reference, 'Production requests')
+  setHeading(found.reference, `Production credentials request ${found.reference}`)
   const perApi = features.isOn(FEATURE) && Array.isArray(found.apiItems)
-  document.getElementById('admin-request-status').textContent = perApi ? statusSummary(found) : (STATUS_TEXT[found.status] || found.status)
+  document.getElementById('request-status').textContent = perApi ? statusSummary(found) : (STATUS_TEXT[found.status] || found.status)
   document.getElementById('admin-request-submitted').textContent = formatDate(found.submittedAt)
 
   const owner = data.user(found.ownerId)
   const application = data.application(found.applicationId)
-  document.getElementById('admin-request-owner').innerHTML = owner
-    ? `${link(`../../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name)} (${escapeHtml(owner.email)})`
-    : 'Not known'
+  // As the real service: who asked, their organisation and the application, with the APIs named.
+  const rows = answerRows(found, formatDate)
+  const answer = key => (rows.find(row => row.key === key) || {}).value
+  const ORGANISATION = 'Organisation'
+  const TEAM = 'Team name (and organisation if external to HMCTS?)'
+  document.getElementById('request-who-asked').innerHTML = summaryRows([
+    ['Requested by', owner ? `${link(`../../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name)}<br>${escapeHtml(owner.email)}` : 'Not known'],
+    ...(found.organisationType ? [[ORGANISATION, escapeHtml(answer(ORGANISATION))]] : []),
+    ['Organisation or team name', escapeHtml(found.organisation)],
+    ['Application', application ? link(`../../applications/detail/?id=${application.id}`, application.name) : escapeHtml(found.applicationName)],
+    ['APIs', escapeHtml(shownApis(found, application).map(api => api.text).join(', ') || 'None')]
+  ])
 
   // The same as the requester's page, from the same rows; here the application links to its admin page.
   const apis = document.getElementById('admin-request-apis')
   if (apis && features.isOn(FEATURE)) {
     apis.innerHTML = summaryRows(shownApis(found, application).map(api => [api.text, apiStatusTag(api.status)]))
   }
-  // Without requests for each API: the names only, each linked to the catalogue.
-  const names = document.getElementById('admin-request-api-names')
-  if (names && features.isOn(SELF_SERVE)) {
-    // A request names its APIs only, so their catalogue pages come from the application's.
-    const items = shownApis(found, application).map(api => ({
-      text: api.text,
-      value: api.value || ((application && application.apis.find(a => a.text === api.text)) || {}).value
-    }))
-    names.innerHTML = items.length
-      ? items.map(api => `<li>${api.value ? link(`../../../api-catalogue/${encodeURIComponent(api.value)}/`, api.text) : escapeHtml(api.text)}</li>`).join('')
-      : '<li>Not known</li>'
-  }
-  document.getElementById('admin-request-answers').innerHTML = summaryRows(answerRows(found, formatDate).map(row =>
-    [row.key, row.key === 'Application' && application
-      ? link(`../../applications/detail/?id=${application.id}`, application.name)
-      : escapeHtml(row.value)]))
+  // Their answers: the rest of what they gave, as on their own request page.
+  document.getElementById('request-answers').innerHTML = summaryRows(rows
+    .filter(row => !['Application', ORGANISATION, TEAM].includes(row.key))
+    .map(row => [row.key, escapeHtml(row.value)]))
 
   if (features.isOn(SELF_SERVE)) renderDecision(found, owner, perApi)
 }
@@ -492,25 +494,21 @@ const RENDERERS = {
   'users/detail': renderUser,
   applications: renderApplications,
   'applications/detail': renderApplication,
-  requests: renderRequests,
-  'requests/detail': renderRequest
+  'production-requests': renderRequests,
+  'production-requests/detail': renderRequest
 }
 
 async function start () {
   const current = page()
   if (current === null || !(current in RENDERERS)) return
-  const dashboard = features.isOn('admin-dashboard')
-  // Only the Admin page itself is in the real service. With the feature off, features.js has
-  // already replaced the other admin pages with a message.
-  if (current !== '' && !dashboard) return
-
   const content = document.getElementById('admin-content')
   const denied = document.getElementById('admin-denied')
   if (!user.isAdmin()) {
     denied.hidden = false
+    document.title = 'Page not found - HMCTS API Marketplace - GOV.UK'
     return
   }
-  if (dashboard) RENDERERS[current](await loadData())
+  RENDERERS[current](await loadData())
   content.hidden = false
 }
 

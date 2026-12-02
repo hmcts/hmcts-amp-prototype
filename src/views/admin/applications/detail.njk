@@ -3,29 +3,37 @@
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 {% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
 
-{% set pageTitle = "Application - Admin - HMCTS API Marketplace - GOV.UK" %}
+{% set pageTitle = "Application - HMCTS API Marketplace - GOV.UK" %}
 {% set section = "admin" %}
-{% set breadcrumbs = [{ text: "Home", href: "/" }, { text: "Admin", href: "/admin" }, { text: "Applications", href: "/admin/applications" }] %}
+{% set breadcrumbs = [
+  { text: "Home", href: "/" },
+  { text: "Admin", href: "/admin" },
+  { text: "Applications", href: "/admin/applications" }
+] %}
 
+{# As the real service's admin/application.njk, at ?id= rather than /admin/applications/:id.
+   admin.js fills it in. #}
 {% block content %}
-<div data-feature-page="admin-dashboard">
 {% include "admin/denied.njk" %}
 
 <div id="admin-content" hidden>
-  <span class="govuk-caption-l">Application</span>
-  <h1 class="govuk-heading-xl" id="admin-heading"></h1>
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <span class="govuk-caption-l">Application</span>
+      <h1 class="govuk-heading-xl" id="admin-heading"></h1>
 
-  {{ govukSummaryList({ rows: [], attributes: { id: "admin-application-details" } }) }}
+      {{ govukSummaryList({ rows: [], attributes: { id: "admin-application-details" } }) }}
 
-  {{ govukInsetText({
-    text: "Admins cannot see an application's client secret or subscription keys. Only the application's owner can."
-  }) }}
+      {{ govukInsetText({
+        text: "Admins cannot see an application's client secret or subscription keys. Only the application's owner can."
+      }) }}
 
-  <h2 class="govuk-heading-l">APIs</h2>
-  <div id="admin-application-apis"></div>
+      <h2 class="govuk-heading-l">APIs</h2>
+      <div id="admin-application-apis"></div>
 
-  <h2 class="govuk-heading-l">Production credentials request</h2>
-  <div id="admin-application-request"></div>
-</div>
+      <h2 class="govuk-heading-l" id="production-credentials-request">Production credentials request</h2>
+      <div id="admin-application-request"></div>
+    </div>
+  </div>
 </div>
 {% endblock %}
