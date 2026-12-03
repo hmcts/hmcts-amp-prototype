@@ -30,6 +30,11 @@
       you will get an outcome within 5 working days of submitting it. If it is approved, your
       production credentials are emailed to you.
     </p>
+    {# Phase 2 candidate, inactive applications. #}
+    <p class="govuk-body" data-feature="inactive-applications" hidden id="inactive-rule">
+      If an application does not make an API call for 90 days, we will email you to say it will be deleted.
+      It is deleted 30 days later unless it is used again before then.
+    </p>
     {# The real service decides this from the backend. Here applications.js shows one or the other. #}
     {{ govukInsetText({ text: "", attributes: { id: "applications-at-limit", hidden: true } }) }}
     {{ govukButton({ text: "Add new application", href: "/account/applications/new", attributes: { id: "add-application" } }) }}

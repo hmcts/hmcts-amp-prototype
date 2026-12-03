@@ -112,6 +112,14 @@ img.court-image {
   max-width: 60px;
 }
 
+// Phase 2 candidate, inactive applications: controls that stand in for time passing. Dashed, so
+// they are not taken for part of the service.
+.app-prototype-panel {
+  margin-top: govuk-spacing(6);
+  padding: govuk-spacing(4);
+  border: 2px dashed govuk-colour('mid-grey');
+}
+
 // Admin tables have more columns than a phone can show. They scroll inside this box,
 // which is focusable so keyboard users can scroll it too, instead of widening the page.
 .app-table-scroll {
