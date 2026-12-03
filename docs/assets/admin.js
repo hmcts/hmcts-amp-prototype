@@ -1,9 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=3157545dc2'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=3157545dc2'
-import { features } from './features.js?v=3157545dc2'
-import { answerRows } from './triage.js?v=3157545dc2'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=3157545dc2'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=3157545dc2'
+import { CharacterCount } from './govuk-frontend.min.js?v=66379680f9'
+import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=66379680f9'
+import { features } from './features.js?v=66379680f9'
+import { answerRows } from './triage.js?v=66379680f9'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=66379680f9'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=66379680f9'
+import * as inactive from './inactive-applications.js?v=66379680f9'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
@@ -68,7 +69,7 @@ async function loadData () {
     })
   }
 
-  const allApps = seed.applications.concat(localApps)
+  const allApps = seed.applications.map(inactive.withSeedActivity).concat(localApps)
   const allRequests = seed.requests.concat(localRequests).map(request => {
     const application = allApps.find(a => a.id === request.applicationId)
     return { ...request, applicationName: request.applicationName || (application && application.name) || 'Deleted application' }
@@ -209,16 +210,23 @@ function renderApplications (data) {
     document.getElementById('admin-applications').innerHTML = '<p class="govuk-body" id="applications-none">No applications have been created yet.</p>'
     return
   }
+  // Phase 2 candidate, 'inactive-applications': each application's last API call, and a tag once
+  // deletion is due.
+  const tracking = inactive.on()
   document.getElementById('admin-applications').innerHTML = table('Applications',
-    ['Application', 'Owner', 'APIs', 'Created', 'Production credentials'],
+    ['Application', 'Owner', 'APIs', 'Created'].concat(tracking ? ['Last API call'] : [], ['Production credentials']),
     sorted.map(a => {
       const owner = data.user(a.ownerId)
       const request = data.requests.find(r => r.applicationId === a.id)
+      const found = inactive.activity(a)
+      const lastCall = escapeHtml(inactive.lastCallText(a)) +
+        (found.state === 'warned' ? `<br>${inactive.deletionTag()}<br><span class="govuk-body-s">${escapeHtml(inactive.formatDate(found.deletesOn))}</span>` : '')
       return [
         link(`detail/?id=${a.id}`, a.name),
         owner ? link(`../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name) : 'Not known',
         plural(a.apis.length, 'API', 'APIs'),
         formatDate(a.createdAt),
+        ...(tracking ? [lastCall] : []),
         request
           ? `<a class="govuk-link" href="detail/?id=${a.id}#production-credentials-request">Requested<span class="govuk-visually-hidden"> for ${escapeHtml(a.name)}</span></a>`
           : 'Not requested'
@@ -237,7 +245,7 @@ function renderApplication (data) {
     ['Owner', owner ? `${link(`../../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name)}<br>${escapeHtml(owner.email)}` : 'Not known'],
     ['Created', formatDate(found.createdAt)],
     ['Client ID', `<span class="apim-credential" id="client-id">${escapeHtml(found.clientId)}</span>`]
-  ])
+  ].concat(inactive.on() ? activityRows(found) : []))
 
   document.getElementById('admin-application-apis').innerHTML = found.apis.length
     ? `<ul class="govuk-list govuk-list--bullet" id="application-apis">${found.apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
@@ -251,6 +259,20 @@ function renderApplication (data) {
       ['Submitted', formatDate(request.submittedAt)]
     ])}</dl>`
     : '<p class="govuk-body">Production credentials have not been requested for this application.</p>'
+}
+
+// Phase 2 candidate, 'inactive-applications': where the application stands.
+function activityRows (application) {
+  const found = inactive.activity(application)
+  const status = {
+    active: 'Active',
+    unknown: 'Not known: activity data could not be read, so it will not be warned or deleted',
+    warned: found.state === 'warned' && `${inactive.deletionTag()}<br>Warned on ${escapeHtml(inactive.formatDate(found.warnedAt))}. Deleted ${escapeHtml(inactive.whenDeleted(found))}, unless it is used before then.`
+  }[found.state] || 'Active'
+  return [
+    ['Last API call', escapeHtml(inactive.lastCallText(application))],
+    ['Activity', status]
+  ]
 }
 
 function renderRequests (data) {

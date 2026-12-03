@@ -1,7 +1,8 @@
-import { applications, answers, productionRequests } from './store.js?v=3157545dc2'
-import { features } from './features.js?v=3157545dc2'
-import { FEATURE, coverage, statusTag } from './request-apis.js?v=3157545dc2'
-import { on as selfServe, readyApis } from './production-access.js?v=3157545dc2'
+import { applications, answers, productionRequests } from './store.js?v=66379680f9'
+import { features } from './features.js?v=66379680f9'
+import { FEATURE, coverage, statusTag } from './request-apis.js?v=66379680f9'
+import { on as selfServe, readyApis } from './production-access.js?v=66379680f9'
+import * as inactive from './inactive-applications.js?v=66379680f9'
 
 const JOURNEY = 'new-application'
 // applications.maxPerUser in the real service's config.
@@ -48,6 +49,9 @@ function renderList () {
   showLimit()
   // components/notice.njk, which the real list page includes: for example after deleting an application.
   showNotice()
+  // Phase 2 candidate, inactive applications: what was deleted, and what is about to be.
+  const tracking = inactive.on()
+  if (tracking) showInactive()
   const all = applications.all()
   empty.hidden = all.length > 0
   if (!all.length) { container.innerHTML = ''; return }
@@ -56,7 +60,7 @@ function renderList () {
     <tr class="govuk-table__row">
       <td class="govuk-table__cell"><a class="govuk-link" href="detail/?id=${application.id}">${escapeHtml(application.name)}</a></td>
       <td class="govuk-table__cell">${application.apis.length} ${application.apis.length === 1 ? 'API' : 'APIs'}</td>
-      <td class="govuk-table__cell apim-reference">${application.clientId}</td>
+      <td class="govuk-table__cell apim-reference">${application.clientId}</td>${tracking ? `<td class="govuk-table__cell">${lastCallCell(application)}</td>` : ''}
     </tr>`).join('')
 
   container.innerHTML = `
@@ -66,11 +70,55 @@ function renderList () {
         <tr class="govuk-table__row">
           <th scope="col" class="govuk-table__header">Application</th>
           <th scope="col" class="govuk-table__header">APIs</th>
-          <th scope="col" class="govuk-table__header">Client ID</th>
+          <th scope="col" class="govuk-table__header">Client ID</th>${tracking ? '<th scope="col" class="govuk-table__header">Last API call</th>' : ''}
         </tr>
       </thead>
       <tbody class="govuk-table__body">${rows}</tbody>
     </table>`
+}
+
+// Phase 2 candidate, 'inactive-applications': the last call, and a tag once deletion is due.
+function lastCallCell (application) {
+  const found = inactive.activity(application)
+  const date = escapeHtml(inactive.lastCallText(application))
+  if (found.state !== 'warned') return date
+  return `${date}<br>${inactive.deletionTag()}<br><span class="govuk-body-s">Deleted ${inactive.whenDeleted(found)}</span>`
+}
+
+// Above the heading: applications deleted since the list was last seen, then those about to be.
+function showInactive () {
+  const heading = document.querySelector('h1')
+  inactive.takeDeletedNotes().forEach((deleted, i) => {
+    heading.insertAdjacentHTML('beforebegin', `
+      <div class="govuk-notification-banner" role="region" aria-labelledby="inactive-deleted-title-${i}" data-module="govuk-notification-banner" id="inactive-deleted${i ? '-' + i : ''}">
+        <div class="govuk-notification-banner__header">
+          <h2 class="govuk-notification-banner__title" id="inactive-deleted-title-${i}">Important</h2>
+        </div>
+        <div class="govuk-notification-banner__content">
+          <p class="govuk-notification-banner__heading">${escapeHtml(deleted.name)} has been deleted because it had not made an API call for ${inactive.WARN_AFTER_DAYS + inactive.DELETE_AFTER_WARNING_DAYS} days.</p>
+          <p class="govuk-body">We have emailed you to confirm. If you need it again, create a new application.</p>
+          ${inactive.emailDetails(inactive.deletionEmail(deleted), 'See the email', `inactive-deletion-email${i ? '-' + i : ''}`)}
+        </div>
+      </div>`)
+  })
+
+  const warned = applications.all().filter(application => inactive.activity(application).state === 'warned')
+  if (!warned.length) return
+  const items = warned.map(application => {
+    const found = inactive.activity(application)
+    return `<li><a class="govuk-notification-banner__link" href="detail/?id=${application.id}">${escapeHtml(application.name)}</a> will be deleted ${inactive.whenDeleted(found)}.</li>`
+  }).join('')
+  heading.insertAdjacentHTML('beforebegin', `
+    <div class="govuk-notification-banner" role="region" aria-labelledby="inactive-warned-title" data-module="govuk-notification-banner" id="inactive-warned">
+      <div class="govuk-notification-banner__header">
+        <h2 class="govuk-notification-banner__title" id="inactive-warned-title">Important</h2>
+      </div>
+      <div class="govuk-notification-banner__content">
+        <p class="govuk-notification-banner__heading">${warned.length === 1 ? 'An application has' : `${warned.length} applications have`} not made an API call for ${inactive.WARN_AFTER_DAYS} days</p>
+        <ul class="govuk-list">${items}</ul>
+        <p class="govuk-body">To keep ${warned.length === 1 ? 'it' : 'one'}, make a successful call to any of its APIs before then.</p>
+      </div>
+    </div>`)
 }
 
 function showLimit () {
@@ -382,8 +430,10 @@ function renderDetail (application) {
   if (details) {
     details.innerHTML =
       row('Application name', escapeHtml(application.name)) +
-      row('Created', formatDate(application.createdAt))
+      row('Created', formatDate(application.createdAt)) +
+      (inactive.on() ? row('Last API call', escapeHtml(inactive.lastCallText(application)), '', 'app-last-api-call') : '')
   }
+  if (inactive.on()) showInactiveDetail(application)
 
   const auth = document.getElementById('authorisation-details')
   if (auth) {
@@ -435,6 +485,34 @@ function renderDetail (application) {
 
   const remove = document.getElementById('delete-application')
   if (remove) remove.setAttribute('href', `../delete/?id=${application.id}`)
+}
+
+// Phase 2 candidate, 'inactive-applications': once the warning has gone, an Important banner above
+// the caption says when the application will be deleted and how to keep it; the "Prototype only"
+// panel at the foot of the page moves its last API call.
+function showInactiveDetail (application) {
+  const found = inactive.activity(application)
+  if (found.state === 'warned') {
+    const caption = document.querySelector('h1').previousElementSibling
+    caption.insertAdjacentHTML('beforebegin', `
+      <div class="govuk-notification-banner" role="region" aria-labelledby="inactive-banner-title" data-module="govuk-notification-banner" id="inactive-warning">
+        <div class="govuk-notification-banner__header">
+          <h2 class="govuk-notification-banner__title" id="inactive-banner-title">Important</h2>
+        </div>
+        <div class="govuk-notification-banner__content">
+          <p class="govuk-notification-banner__heading">This application will be deleted ${inactive.whenDeleted(found)}</p>
+          <p class="govuk-body">It has not made an API call ${found.lastApiCallAt ? `since ${inactive.formatDate(found.lastApiCallAt)}` : 'since it was created'}. To keep it, make a successful call to any of its APIs with its Try it now or production credentials before then.</p>
+          <p class="govuk-body">Once it is deleted, its credentials and subscription keys stop working and it cannot be got back.</p>
+          <p class="govuk-body">We emailed you about this on ${inactive.formatDate(found.warnedAt)}.</p>
+          ${inactive.emailDetails(inactive.warningEmail(application, found), 'See the email', 'inactive-warning-email')}
+        </div>
+      </div>`)
+  }
+  const back = document.getElementById('back-to-applications')
+  if (back) {
+    back.insertAdjacentHTML('afterend', inactive.prototypePanel(application))
+    inactive.wirePrototypePanel(application)
+  }
 }
 
 // Are you sure you want to delete this application? Then back to the list with a notice, as
