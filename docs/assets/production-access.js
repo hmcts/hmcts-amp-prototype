@@ -1,6 +1,6 @@
-import { applications, productionRequests, productionCredentials, user } from './store.js?v=66379680f9'
-import { features } from './features.js?v=66379680f9'
-import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=66379680f9'
+import { applications, productionRequests, productionCredentials, user } from './store.js?v=1adafd9c7f'
+import { features } from './features.js?v=1adafd9c7f'
+import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=1adafd9c7f'
 
 // Phase 2: getting production credentials yourself (feature 'production-credentials-self-serve').
 // Not in the real service, where nothing moves a request on from Submitted and production
@@ -11,7 +11,8 @@ import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-
 export const FEATURE = 'production-credentials-self-serve'
 
 const SECRET_KEY = 'ampPrototypeProductionSecret'
-// Regenerating the production secret is part of 'regenerate-client-secret', with the Try it now one.
+// Phase 2, 'regenerate-client-secret': regenerating the production secret. Regenerating the Try it
+// now one is in the real service (AMP-1404), so it is not behind the switch.
 const REGENERATE = 'regenerate-client-secret'
 
 export function on () {

@@ -1,8 +1,8 @@
-import { applications, answers, productionRequests } from './store.js?v=66379680f9'
-import { features } from './features.js?v=66379680f9'
-import { FEATURE, coverage, statusTag } from './request-apis.js?v=66379680f9'
-import { on as selfServe, readyApis } from './production-access.js?v=66379680f9'
-import * as inactive from './inactive-applications.js?v=66379680f9'
+import { applications, answers, productionRequests } from './store.js?v=1adafd9c7f'
+import { features } from './features.js?v=1adafd9c7f'
+import { FEATURE, coverage, statusTag } from './request-apis.js?v=1adafd9c7f'
+import { on as selfServe, readyApis } from './production-access.js?v=1adafd9c7f'
+import * as inactive from './inactive-applications.js?v=1adafd9c7f'
 
 const JOURNEY = 'new-application'
 // applications.maxPerUser in the real service's config.
@@ -438,13 +438,10 @@ function renderDetail (application) {
   const auth = document.getElementById('authorisation-details')
   if (auth) {
     const secret = `<span class="apim-credential" id="masked-secret">${escapeHtml(maskedSecret(application))}</span><br><span class="govuk-hint">Expires ${formatDate(secretExpiresAt(application))}</span>`
-    // Phase 2, regenerating the secret: a Regenerate action on its row, as the real service had.
-    const regenerate = features.isOn(REGENERATE)
+    // A Regenerate action on the secret's row, as the real service has (AMP-1404).
     auth.innerHTML =
-      row('Client ID', `<span class="apim-credential" id="client-id">${application.clientId}</span>`, '', regenerate ? 'govuk-summary-list__row--no-actions' : '') +
-      (regenerate
-        ? actionRow('Client secret', secret, { href: `../client-secret/?id=${application.id}`, text: 'Regenerate', hidden: 'client secret', id: 'regenerate-secret' })
-        : row('Client secret', secret))
+      row('Client ID', `<span class="apim-credential" id="client-id">${application.clientId}</span>`, '', 'govuk-summary-list__row--no-actions') +
+      actionRow('Client secret', secret, { href: `../client-secret/?id=${application.id}`, text: 'Regenerate', hidden: 'client secret', id: 'regenerate-secret' })
   }
   renderAccess(application)
 
@@ -547,9 +544,8 @@ function renderDelete (application) {
   })
 }
 
-// Phase 2, 'regenerate-client-secret': replace the Try it now secret. The old one stops working at
+// Replace the Try it now secret, as the real service does (AMP-1404). The old one stops working at
 // once, as in Entra, and the new one is shown once on the next page, then never again.
-const REGENERATE = 'regenerate-client-secret'
 const NEW_SECRET_KEY = 'ampPrototypeNewSecret'
 
 function fillApplication (application, detailUrl) {
@@ -585,7 +581,7 @@ function renderNewSecret (application) {
   } catch (e) { /* treated as already shown */ }
   const secret = shown && shown.applicationId === application.id ? shown.secret : null
   const once = document.getElementById('new-secret')
-  const gone = document.getElementById('new-secret-gone')
+  const gone = document.getElementById('secret-gone')
   if (once) once.hidden = !secret
   if (gone) gone.hidden = !!secret
   if (secret) {
@@ -785,11 +781,11 @@ if (current === 'api') {
   const application = requireApplication('../')
   if (application) renderApi(application)
 }
-if (current === 'client-secret' && features.isOn(REGENERATE)) {
+if (current === 'client-secret') {
   const application = requireApplication('../')
   if (application) renderRegenerate(application)
 }
-if (current === 'client-secret/new' && features.isOn(REGENERATE)) {
+if (current === 'client-secret/new') {
   const application = requireApplication('../../')
   if (application) renderNewSecret(application)
 }

@@ -1,10 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=66379680f9'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=66379680f9'
-import { features } from './features.js?v=66379680f9'
-import { answerRows } from './triage.js?v=66379680f9'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=66379680f9'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=66379680f9'
-import * as inactive from './inactive-applications.js?v=66379680f9'
+import { CharacterCount } from './govuk-frontend.min.js?v=1adafd9c7f'
+import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=1adafd9c7f'
+import { features } from './features.js?v=1adafd9c7f'
+import { answerRows } from './triage.js?v=1adafd9c7f'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=1adafd9c7f'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=1adafd9c7f'
+import * as inactive from './inactive-applications.js?v=1adafd9c7f'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
