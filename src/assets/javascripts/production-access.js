@@ -11,7 +11,8 @@ import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-
 export const FEATURE = 'production-credentials-self-serve'
 
 const SECRET_KEY = 'ampPrototypeProductionSecret'
-// Regenerating the production secret is part of 'regenerate-client-secret', with the Try it now one.
+// Phase 2, 'regenerate-client-secret': regenerating the production secret. Regenerating the Try it
+// now one is in the real service (AMP-1404), so it is not behind the switch.
 const REGENERATE = 'regenerate-client-secret'
 
 export function on () {

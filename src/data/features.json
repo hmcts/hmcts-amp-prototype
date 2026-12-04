@@ -21,8 +21,8 @@
     },
     {
       "id": "regenerate-client-secret",
-      "name": "Regenerate client secrets",
-      "description": "A Regenerate link beside the client secret on the application page makes a new secret, which is shown once; the old one stops working straight away. For Try it now, and for production too when 'Get production credentials yourself' is on. The real service had this for Try it now until October 2026, when it was taken out because the backend had no way to replace a secret. Since 1 December 2026 the backend can again (AMP-1404), but no page uses it yet.",
+      "name": "Regenerate production client secrets",
+      "description": "A Regenerate link beside the production client secret, when 'Get production credentials yourself' is on, makes a new production secret, which is shown once; the old one stops working straight away. Regenerating the Try it now secret is no longer behind this switch: the real service has had it since 2 December 2026 (AMP-1404).",
       "default": false
     },
     {

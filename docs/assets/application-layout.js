@@ -1,4 +1,4 @@
-import { features } from './features.js?v=66379680f9'
+import { features } from './features.js?v=1adafd9c7f'
 
 // Phase 2: 'application-page-tabs' splits the application page into a Try it now tab and a
 // Production tab (GOV.UK tabs), with the application's details above them and Delete below.
