@@ -1,10 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=1adafd9c7f'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=1adafd9c7f'
-import { features } from './features.js?v=1adafd9c7f'
-import { answerRows } from './triage.js?v=1adafd9c7f'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=1adafd9c7f'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=1adafd9c7f'
-import * as inactive from './inactive-applications.js?v=1adafd9c7f'
+import { CharacterCount } from './govuk-frontend.min.js?v=7ed7f1cd73'
+import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=7ed7f1cd73'
+import { features } from './features.js?v=7ed7f1cd73'
+import { answerRows } from './triage.js?v=7ed7f1cd73'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=7ed7f1cd73'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=7ed7f1cd73'
+import * as inactive from './inactive-applications.js?v=7ed7f1cd73'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
@@ -367,7 +367,6 @@ function renderDecision (found, owner, perApi) {
             <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email</span></summary>
             <div class="govuk-details__text" id="decision-email">
               <p class="govuk-body"><strong>Subject:</strong> ${escapeHtml(email.subject)}</p>
-              <p class="govuk-body">Dear ${escapeHtml(owner ? owner.name : 'requester')},</p>
               ${email.body}
               <p class="govuk-body">HMCTS API Marketplace</p>
             </div>
