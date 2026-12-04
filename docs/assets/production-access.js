@@ -1,6 +1,6 @@
-import { applications, productionRequests, productionCredentials, user } from './store.js?v=1adafd9c7f'
-import { features } from './features.js?v=1adafd9c7f'
-import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=1adafd9c7f'
+import { applications, productionRequests, productionCredentials, user } from './store.js?v=7ed7f1cd73'
+import { features } from './features.js?v=7ed7f1cd73'
+import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=7ed7f1cd73'
 
 // Phase 2: getting production credentials yourself (feature 'production-credentials-self-serve').
 // Not in the real service, where nothing moves a request on from Submitted and production
@@ -72,44 +72,34 @@ export function readyApis (application) {
   return approvedApis(application).filter(api => !done.some(key => key.value === api.value))
 }
 
-// The email the requester gets when a decision is recorded. The real service would send it with
-// GOV.UK Notify; here the admin page shows it. `link` is the request page, relative to the caller.
+// The Data Access Team's address, for sending more information. Made up.
+export const DATA_ACCESS_TEAM_EMAIL = 'data-access-team@example.com'
+
+const DECISION_TEXT = {
+  APPROVED: 'Approved',
+  MORE_INFORMATION_NEEDED: 'More information needed',
+  DECLINED: 'Declined'
+}
+
+// The one email the requester gets when a decision is recorded, whatever the decision. The real
+// service would send it with a single GOV.UK Notify template, filling in the decision and, if the
+// admin wrote one, their message; lines for only one decision are Notify's optional content.
+// Here the admin page shows it. `link` is the request page, relative to the caller.
 export function decisionEmail (request, decision, link) {
-  const name = escapeHtml(request.applicationName)
-  // "production access to Hearing Results for Case progress tracker", or the whole application.
-  const what = decision.apis && decision.apis.length ? `production access to ${list(decision.apis)} for ${name}` : `production access for ${name}`
-  const note = decision.note
-    ? `<p class="govuk-body">Message from the Data Access Team:</p><div class="govuk-inset-text">${escapeHtml(decision.note)}</div>`
-    : ''
-  const reference = `<p class="govuk-body">Your request reference is <span class="apim-reference">${escapeHtml(request.reference)}</span>.</p>`
-  const bodies = {
-    APPROVED: {
-      subject: `Production access approved: ${request.applicationName}`,
-      body: `
-        <p class="govuk-body">The Data Access Team have approved ${what}.</p>
-        ${reference}
-        <p class="govuk-body"><a class="govuk-link" href="${link}">Sign in to get your production credentials</a>.</p>
-        <p class="govuk-body">We do not send credentials by email. You generate them yourself, and you see the client secret only once, so have somewhere secure to keep it first, such as a key vault.</p>
-        ${note}`
-    },
-    DECLINED: {
-      subject: `Production access not approved: ${request.applicationName}`,
-      body: `
-        <p class="govuk-body">The Data Access Team have not approved ${what}.</p>
-        ${reference}
-        ${note}
-        <p class="govuk-body">If you have questions, contact us through Help and support.</p>`
-    },
-    MORE_INFORMATION_NEEDED: {
-      subject: `More information needed: ${request.reference}`,
-      body: `
-        <p class="govuk-body">The Data Access Team need more information before they can decide on ${what}.</p>
-        ${reference}
-        ${note}
-        <p class="govuk-body">Reply to this email with the information. <a class="govuk-link" href="${link}">View your request</a>.</p>`
-    }
+  const status = decision.status
+  const paragraph = text => `<p class="govuk-body">${text}</p>`
+  const apis = decision.apis && decision.apis.length ? `<br>APIs: ${list(decision.apis)}` : ''
+  return {
+    subject: `Production access request ${request.reference}: ${DECISION_TEXT[status]}`,
+    body: `
+      <h3 class="govuk-heading-s">Decision on your production access request</h3>
+      ${paragraph(`Application: ${escapeHtml(request.applicationName)}<br>Request reference: ${escapeHtml(request.reference)}<br>Decision: ${DECISION_TEXT[status]}${apis}`)}
+      ${status === 'APPROVED' ? paragraph('Sign in to the HMCTS API Marketplace to get your production credentials. We do not send credentials by email. You will see the client secret only once, so have somewhere secure to keep it first, such as a key vault.') : ''}
+      ${status === 'MORE_INFORMATION_NEEDED' ? paragraph(`The Data Access Team need more information before they can make a decision. Email it to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference.`) : ''}
+      ${decision.note ? paragraph('Message from the Data Access Team:') + paragraph(escapeHtml(decision.note)) : ''}
+      ${paragraph(`View your request: <a class="govuk-link" href="${link}">${escapeHtml(request.reference)}</a>`)}
+      ${paragraph('If you have any questions, contact us through Help and support.')}`
   }
-  return bodies[decision.status]
 }
 
 function banner (title, html, success) {
@@ -162,7 +152,7 @@ function renderRequestOutcome () {
     parts.push(banner('Important', `
       <p class="govuk-notification-banner__heading">The Data Access Team need more information before they can decide.</p>
       ${latest.note ? `<p class="govuk-body">${escapeHtml(latest.note)}</p>` : ''}
-      <p class="govuk-body">Reply to the email we sent you on ${formatDate(latest.decidedAt)}.</p>`))
+      <p class="govuk-body">Email it to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference, ${escapeHtml(request.reference)}.</p>`))
   } else if (latest && latest.note) {
     parts.push(`<div class="govuk-inset-text" id="decision-note">Message from the Data Access Team, ${formatDate(latest.decidedAt)}: ${escapeHtml(latest.note)}</div>`)
   }

@@ -367,7 +367,6 @@ function renderDecision (found, owner, perApi) {
             <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email</span></summary>
             <div class="govuk-details__text" id="decision-email">
               <p class="govuk-body"><strong>Subject:</strong> ${escapeHtml(email.subject)}</p>
-              <p class="govuk-body">Dear ${escapeHtml(owner ? owner.name : 'requester')},</p>
               ${email.body}
               <p class="govuk-body">HMCTS API Marketplace</p>
             </div>
