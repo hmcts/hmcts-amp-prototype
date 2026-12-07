@@ -29,7 +29,7 @@ and not the handover:
 Read them alongside; don't link them in (no submodules, no shared packages). Local clone paths are in
 `CLAUDE.local.md`.
 
-**In step with:** `web-api-marketplace` `master` at `36e9adb` (4 December 2026). First ported from
+**In step with:** `web-api-marketplace` `master` at `7dbf296` (7 December 2026). First ported from
 `1a792f3` (28 October 2026) in old PR #79; re-synced with `9a33edd` in old PR #89 (application limit, one
 production request per application, the "creating" message, producer guides off the documentation
 index), then with `50036b2` (reviewers called the Data Access Team, not the Data Access Panel), then
@@ -51,8 +51,10 @@ so the admin dashboard switch is gone and its pages follow the real ones; produc
 start `AMP-`), then with `36e9adb` (4 December 2026: regenerating the Try it now client secret,
 AMP-1404, so the prototype's Regenerate link and pages are no longer behind a switch; buttons that stop a
 second click on saving APIs and deleting an application; the Dynatrace option taken off the cookies page;
-a repeated or slow delete shows success, AMP-1490, server-side only). Update this line whenever the prototype is re-synced. To see what has changed since, run
-`git diff 36e9adb origin/master -- src/main/views src/main/controllers src/main/services` in the
+a repeated or slow delete shows success, AMP-1490, server-side only), then with `7dbf296` (7 December
+2026: the Dynatrace option back on the cookies page; otherwise unused request code removed, health checks
+and tests, with no change to the pages). Update this line whenever the prototype is re-synced. To see what has changed since, run
+`git diff 7dbf296 origin/master -- src/main/views src/main/controllers src/main/services` in the
 `web-api-marketplace` clone.
 
 **Before prototyping a change,** compare the pages involved with the same files on `web-api-marketplace`
