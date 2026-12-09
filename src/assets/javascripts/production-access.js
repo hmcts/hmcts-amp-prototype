@@ -81,21 +81,38 @@ const DECISION_TEXT = {
   DECLINED: 'Declined'
 }
 
-// The one email the requester gets when a decision is recorded, whatever the decision. The real
-// service would send it with a single GOV.UK Notify template, filling in the decision and, if the
-// admin wrote one, their message; lines for only one decision are Notify's optional content.
+// The email the requester gets when a decision is recorded. The real service would send each
+// decision with its own GOV.UK Notify template (Approved, More information needed, Declined),
+// filling in the application, the reference, the APIs and, if the admin wrote one, their message.
 // Here the admin page shows it. `link` is the request page, relative to the caller.
+const DECISION_TEMPLATES = {
+  APPROVED: {
+    subject: 'Approved',
+    heading: 'Your production access request is approved',
+    next: 'Sign in to the HMCTS API Marketplace to get your production credentials. We do not send credentials by email. You will see the client secret only once, so have somewhere secure to keep it first, such as a key vault.'
+  },
+  MORE_INFORMATION_NEEDED: {
+    subject: 'More information needed',
+    heading: 'We need more information about your production access request',
+    next: `The Data Access Team need more information before they can make a decision. Email it to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference.`
+  },
+  DECLINED: {
+    subject: 'Declined',
+    heading: 'Your production access request is declined'
+  }
+}
+
 export function decisionEmail (request, decision, link) {
-  const status = decision.status
+  const template = DECISION_TEMPLATES[decision.status]
   const paragraph = text => `<p class="govuk-body">${text}</p>`
   const apis = decision.apis && decision.apis.length ? `<br>APIs: ${list(decision.apis)}` : ''
   return {
-    subject: `Production access request ${request.reference}: ${DECISION_TEXT[status]}`,
+    template: DECISION_TEXT[decision.status],
+    subject: `Production access request ${request.reference}: ${template.subject}`,
     body: `
-      <h3 class="govuk-heading-s">Decision on your production access request</h3>
-      ${paragraph(`Application: ${escapeHtml(request.applicationName)}<br>Request reference: ${escapeHtml(request.reference)}<br>Decision: ${DECISION_TEXT[status]}${apis}`)}
-      ${status === 'APPROVED' ? paragraph('Sign in to the HMCTS API Marketplace to get your production credentials. We do not send credentials by email. You will see the client secret only once, so have somewhere secure to keep it first, such as a key vault.') : ''}
-      ${status === 'MORE_INFORMATION_NEEDED' ? paragraph(`The Data Access Team need more information before they can make a decision. Email it to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference.`) : ''}
+      <h3 class="govuk-heading-s">${template.heading}</h3>
+      ${paragraph(`Application: ${escapeHtml(request.applicationName)}<br>Request reference: ${escapeHtml(request.reference)}${apis}`)}
+      ${template.next ? paragraph(template.next) : ''}
       ${decision.note ? paragraph('Message from the Data Access Team:') + paragraph(escapeHtml(decision.note)) : ''}
       ${paragraph(`View your request: <a class="govuk-link" href="${link}">${escapeHtml(request.reference)}</a>`)}
       ${paragraph('If you have any questions, contact us through Help and support.')}`
