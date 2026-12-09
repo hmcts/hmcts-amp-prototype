@@ -1,8 +1,8 @@
-import { applications, answers, productionRequests } from './store.js?v=34a083f43b'
-import { features } from './features.js?v=34a083f43b'
-import { FEATURE, coverage, statusTag } from './request-apis.js?v=34a083f43b'
-import { on as selfServe, readyApis } from './production-access.js?v=34a083f43b'
-import * as inactive from './inactive-applications.js?v=34a083f43b'
+import { applications, answers, productionRequests } from './store.js?v=4b1d33a5f4'
+import { features } from './features.js?v=4b1d33a5f4'
+import { FEATURE, coverage, statusTag } from './request-apis.js?v=4b1d33a5f4'
+import { on as selfServe, readyApis } from './production-access.js?v=4b1d33a5f4'
+import * as inactive from './inactive-applications.js?v=4b1d33a5f4'
 
 const JOURNEY = 'new-application'
 // applications.maxPerUser in the real service's config.
@@ -595,8 +595,9 @@ function renderNewSecret (application) {
   }
 }
 
-// Phase 2, production requests for each API: one row for each API, with its status and what to
-// do next. Once production credentials are made, the API's subscription key is folded under its row.
+// Phase 2, production requests for each API: the Going live table, under the production credentials
+// and APIs. One row for each API not yet in production, with its status and what to do next; an API
+// with a production subscription key is in the Production APIs table instead, as Try it now's are.
 function renderProductionApis (application) {
   const table = document.getElementById('production-apis-table')
   const rows = document.getElementById('production-apis-table-rows')
@@ -607,15 +608,16 @@ function renderProductionApis (application) {
     `<a class="govuk-link" href="${href}"${id ? ` id="${id}"` : ''}>${text}<span class="govuk-visually-hidden"> for ${escapeHtml(api.text)}</span></a>`
   const viewRequest = (entry) => link(`../../production-credentials/view/?reference=${entry.request.reference}`, 'View request', entry.api)
 
-  table.hidden = !application.apis.length
-  rows.innerHTML = coverage(application).map(entry => {
+  const notLive = coverage(application).filter(entry => !keys.some(item => item.value === entry.api.value))
+  table.hidden = !notLive.length
+  const heading = document.getElementById('production-going-live-heading')
+  if (heading) heading.hidden = !notLive.length
+  let choosable = 0
+  rows.innerHTML = notLive.map(entry => {
     const { api } = entry
-    const key = keys.find(item => item.value === api.value)
     let status, action
-    if (key) {
-      status = '<strong class="govuk-tag govuk-tag--turquoise">Ready to use</strong>'
-      action = entry.request ? viewRequest(entry) : ''
-    } else if (ready.some(item => item.value === api.value)) {
+    let name = escapeHtml(api.text)
+    if (ready.some(item => item.value === api.value)) {
       status = statusTag('APPROVED')
       action = link(`../production/?id=${application.id}`, 'Get credentials', api)
     } else if (entry.request) {
@@ -623,27 +625,63 @@ function renderProductionApis (application) {
       action = viewRequest(entry)
     } else {
       status = '<strong class="govuk-tag govuk-tag--grey">Not requested</strong>'
-      action = link(`../../production-credentials/?application=${application.id}`, 'Request access', api)
+      action = ''
+      choosable += 1
+      const id = choosable === 1 ? 'request-access-apis' : `request-access-apis-${choosable}`
+      name = `
+        <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
+          <div class="govuk-checkboxes__item">
+            <input class="govuk-checkboxes__input" id="${id}" name="production-apis" type="checkbox" value="${escapeHtml(api.value)}">
+            <label class="govuk-label govuk-checkboxes__label" for="${id}">${escapeHtml(api.text)}</label>
+          </div>
+        </div>`
     }
-    const main = `
+    return `
       <tr class="govuk-table__row">
-        <td class="govuk-table__cell">${escapeHtml(api.text)}</td>
+        <td class="govuk-table__cell">${name}</td>
         <td class="govuk-table__cell">${status}</td>
         <td class="govuk-table__cell govuk-table__cell--numeric">${action}</td>
       </tr>`
-    return key ? main + `
-      <tr class="govuk-table__row">
-        <td class="govuk-table__cell" colspan="3">
-          <details class="govuk-details govuk-!-margin-bottom-0">
-            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Show production subscription key<span class="govuk-visually-hidden"> for ${escapeHtml(api.text)}</span></span></summary>
-            <div class="govuk-details__text">
-              <p class="govuk-body apim-credential govuk-!-font-weight-bold">${escapeHtml(key.subscriptionKey)}</p>
-              <p class="govuk-body govuk-!-margin-bottom-0">Send it in the <code>Ocp-Apim-Subscription-Key</code> header with every call to this API in production.</p>
-            </div>
-          </details>
-        </td>
-      </tr>` : main
   }).join('')
+  wireRequestAccess(application, choosable)
+}
+
+// Request access: the APIs ticked go to the request form, which shows them without asking again.
+function wireRequestAccess (application, choosable) {
+  const form = document.getElementById('production-apis-form')
+  const button = document.getElementById('production-request-access')
+  if (!form || !button) return
+  button.hidden = !choosable
+  if (!choosable || form.dataset.wired) return
+  form.dataset.wired = 'true'
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    const group = document.getElementById('production-apis-choice')
+    const panel = form.closest('[data-section-title]') || form.parentElement
+    panel.querySelectorAll('.govuk-error-summary, [data-prototype-error]').forEach(el => el.remove())
+    group.classList.remove('govuk-form-group--error')
+    document.title = document.title.replace(/^Error: /, '')
+    const picked = Array.from(form.querySelectorAll('input[name="production-apis"]:checked')).map(box => box.value)
+    if (!picked.length) {
+      const text = 'Select the APIs you need production access to'
+      document.title = 'Error: ' + document.title
+      group.classList.add('govuk-form-group--error')
+      document.getElementById('production-apis-table').insertAdjacentHTML('beforebegin',
+        `<p class="govuk-error-message" data-prototype-error><span class="govuk-visually-hidden">Error:</span> ${text}</p>`)
+      form.insertAdjacentHTML('beforebegin', `
+        <div class="govuk-error-summary" data-module="govuk-error-summary" tabindex="-1">
+          <div role="alert">
+            <h2 class="govuk-error-summary__title">There is a problem</h2>
+            <div class="govuk-error-summary__body">
+              <ul class="govuk-list govuk-error-summary__list"><li><a href="#request-access-apis">${text}</a></li></ul>
+            </div>
+          </div>
+        </div>`)
+      panel.querySelector('.govuk-error-summary').focus()
+      return
+    }
+    window.location.href = `../../production-credentials/?application=${encodeURIComponent(application.id)}&apis=${picked.map(encodeURIComponent).join(',')}`
+  })
 }
 
 // The real service's session notice, shown once on the next page: here kept in sessionStorage.

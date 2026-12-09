@@ -1,0 +1,17 @@
+{% extends "template.njk" %}
+
+{% set pageTitle = "Record a decision - HMCTS API Marketplace - GOV.UK" %}
+{% set section = "admin" %}
+
+{# Phase 2, production requests for each API with getting production credentials yourself: one page
+   for each API still waiting for a decision, at ?reference=&api= (1 for the first). Not in the real
+   service. admin.js builds the form and keeps the answers in this browser tab until they are checked. #}
+{% block content %}
+{% include "admin/denied.njk" %}
+
+<div id="admin-content" hidden>
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds" id="admin-decide"></div>
+  </div>
+</div>
+{% endblock %}

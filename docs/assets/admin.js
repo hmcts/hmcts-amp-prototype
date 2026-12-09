@@ -1,10 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=34a083f43b'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=34a083f43b'
-import { features } from './features.js?v=34a083f43b'
-import { answerRows } from './triage.js?v=34a083f43b'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=34a083f43b'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=34a083f43b'
-import * as inactive from './inactive-applications.js?v=34a083f43b'
+import { CharacterCount } from './govuk-frontend.min.js?v=4b1d33a5f4'
+import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js?v=4b1d33a5f4'
+import { features } from './features.js?v=4b1d33a5f4'
+import { answerRows } from './triage.js?v=4b1d33a5f4'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=4b1d33a5f4'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=4b1d33a5f4'
+import * as inactive from './inactive-applications.js?v=4b1d33a5f4'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
@@ -103,6 +103,12 @@ function table (caption, head, rows, emptyText) {
       </tbody>
     </table>
     </div>`
+}
+
+// APIs one to a line. A single API needs no bullet.
+function apiListHtml (apis) {
+  if (apis.length < 2) return escapeHtml(apis.length ? apis[0].text : 'None')
+  return `<ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
 }
 
 function summaryRows (rows) {
@@ -316,7 +322,7 @@ function renderRequest (data) {
     ...(found.organisationType ? [[ORGANISATION, escapeHtml(answer(ORGANISATION))]] : []),
     ['Organisation or team name', escapeHtml(found.organisation)],
     ['Application', application ? link(`../../applications/detail/?id=${application.id}`, application.name) : escapeHtml(found.applicationName)],
-    ['APIs', escapeHtml(shownApis(found, application).map(api => api.text).join(', ') || 'None')]
+    ['APIs', apiListHtml(shownApis(found, application))]
   ])
 
   // The same as the requester's page, from the same rows; here the application links to its admin page.
@@ -352,8 +358,10 @@ function renderDecision (found, owner, perApi) {
     recorded = JSON.parse(window.sessionStorage.getItem(DECISION_KEY) || 'null')
     window.sessionStorage.removeItem(DECISION_KEY)
   } catch (e) { /* no banner */ }
-  if (recorded && recorded.reference === found.reference) {
-    const email = decisionEmail(found, recorded.decision, `../../../account/production-credentials/view/?reference=${found.reference}`)
+  if (recorded && recorded.reference === found.reference && recorded.round) {
+    showRoundBanner(found, recorded.round, who)
+  } else if (recorded && recorded.reference === found.reference) {
+    const email = decisionEmail(found, recorded.decision, requesterLink(found))
     // At the top of the column, above the caption, as GOV.UK places a success banner.
     document.getElementById('admin-heading').parentElement.insertAdjacentHTML('afterbegin', `
       <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="decision-banner-title" data-module="govuk-notification-banner" id="decision-recorded">
@@ -386,6 +394,11 @@ function renderDecision (found, owner, perApi) {
     container.innerHTML = `
       <h2 class="govuk-heading-m">Record the decision</h2>
       <p class="govuk-body">This request is made-up example data, so its decision cannot be recorded. Try one you made in this browser.</p>`
+    return
+  }
+
+  if (perApi) {
+    renderDecisionsStart(found, who)
     return
   }
 
@@ -441,17 +454,7 @@ function renderDecision (found, owner, perApi) {
     const note = form.elements['decision-note'].value.trim()
     const errors = []
     if (perApi && !chosen.length) errors.push({ name: 'decision-apis', text: 'Select the APIs this decision is for' })
-    if (!status) errors.push({ name: 'decision', text: 'Select the decision' })
-    // A message is needed for More information needed and Declined, and then has a minimum length.
-    // It is optional for the others, but never longer than the maximum.
-    const needed = status === 'DECLINED' || status === 'MORE_INFORMATION_NEEDED'
-    if (needed && !note) {
-      errors.push({ name: 'decision-note', text: status === 'DECLINED' ? 'Enter a message saying why it was declined' : 'Enter a message saying what information is needed' })
-    } else if (needed && note.length < NOTE_MIN) {
-      errors.push({ name: 'decision-note', text: 'Message must be 10 characters or more' })
-    } else if (note.length > NOTE_MAX) {
-      errors.push({ name: 'decision-note', text: 'Message must be 2,000 characters or less' })
-    }
+    errors.push(...decisionErrors(status, note))
     showFormErrors(form, errors)
     if (errors.length) return
 
@@ -479,6 +482,22 @@ function renderDecision (found, owner, perApi) {
 const NOTE_MIN = 10
 const NOTE_MAX = 2000
 
+function decisionErrors (status, note) {
+  const errors = []
+  if (!status) errors.push({ name: 'decision', text: 'Select the decision' })
+  // A message is needed for More information needed and Declined, and then has a minimum length.
+  // It is optional for the others, but never longer than the maximum.
+  const needed = status === 'DECLINED' || status === 'MORE_INFORMATION_NEEDED'
+  if (needed && !note) {
+    errors.push({ name: 'decision-note', text: status === 'DECLINED' ? 'Enter a message saying why it was declined' : 'Enter a message saying what information is needed' })
+  } else if (needed && note.length < NOTE_MIN) {
+    errors.push({ name: 'decision-note', text: 'Message must be 10 characters or more' })
+  } else if (status !== NOT_DECIDED && note.length > NOTE_MAX) {
+    errors.push({ name: 'decision-note', text: 'Message must be 2,000 characters or less' })
+  }
+  return errors
+}
+
 // The markup the GOV.UK macros render when given an errorMessage, added after the page has loaded.
 function showFormErrors (form, errors) {
   const column = form.parentElement
@@ -489,7 +508,7 @@ function showFormErrors (form, errors) {
   if (!errors.length) return
   document.title = 'Error: ' + document.title
   const firstId = name => (name === 'decision-note' ? 'decision-note' : form.querySelector(`input[name="${name}"]`).id)
-  column.querySelector('h2').insertAdjacentHTML('beforebegin', `
+  column.insertAdjacentHTML('afterbegin', `
     <div class="govuk-error-summary" data-module="govuk-error-summary" tabindex="-1">
       <div role="alert">
         <h2 class="govuk-error-summary__title">There is a problem</h2>
@@ -509,6 +528,290 @@ function showFormErrors (form, errors) {
   column.querySelector('.govuk-error-summary').focus()
 }
 
+function requesterLink (found) {
+  return `../../../account/production-credentials/view/?reference=${found.reference}`
+}
+
+// Phase 2, production requests for each API with getting production credentials yourself: the
+// admin records a decision on each API still waiting for one, a page at a time, then checks them
+// before anything is saved. The requester gets one email for each decision made: Approved, More
+// information needed or Declined, each listing its APIs. Not in the real service.
+const NOT_DECIDED = 'NOT_DECIDED'
+const WAITING = ['SUBMITTED', 'IN_REVIEW', 'MORE_INFORMATION_NEEDED']
+const ROUND_ORDER = ['APPROVED', 'MORE_INFORMATION_NEEDED', 'DECLINED']
+// The answers so far, kept in this browser tab only, until they are recorded or cancelled.
+const DRAFT_KEY = 'ampPrototypeDecisionDraft'
+
+function readDraft (reference) {
+  try {
+    const draft = JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) || 'null')
+    return draft && draft.reference === reference ? draft : null
+  } catch (e) { return null }
+}
+
+function writeDraft (draft) {
+  try { window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)) } catch (e) { /* lost on the next page */ }
+}
+
+function clearDraft () {
+  try { window.sessionStorage.removeItem(DRAFT_KEY) } catch (e) { /* nothing kept */ }
+}
+
+function waitingApis (found) {
+  return requestApis(found).filter(api => WAITING.includes(api.status)).map(api => api.text)
+}
+
+function renderDecisionsStart (found, who) {
+  const container = document.getElementById('admin-request-decision')
+  const waiting = waitingApis(found)
+  const total = requestApis(found).length
+  container.innerHTML = waiting.length
+    ? `
+      <h2 class="govuk-heading-m">Record decisions</h2>
+      <p class="govuk-body">${waiting.length === total ? `All ${plural(total, 'API', 'APIs')} in this request are` : `${waiting.length} of the ${plural(total, 'API', 'APIs')} in this request ${waiting.length === 1 ? 'is' : 'are'}`} waiting for a decision. You record a decision on each one in turn, then check them all before anything is saved.</p>
+      <p class="govuk-body">We then email ${escapeHtml(who)} once for each decision you make: Approved, More information needed or Declined, listing its APIs.</p>
+      <a href="../decide/?reference=${encodeURIComponent(found.reference)}&api=1&start=1" role="button" draggable="false" class="govuk-button govuk-button--start" data-module="govuk-button" id="decision-start">
+        Record decisions
+        <svg class="govuk-button__start-icon" xmlns="http://www.w3.org/2000/svg" width="17.5" height="19" viewBox="0 0 33 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0h13l20 20-20 20H0l20-20z"/></svg>
+      </a>`
+    : `
+      <h2 class="govuk-heading-m">Record decisions</h2>
+      <p class="govuk-body">Every API in this request has a decision.</p>`
+}
+
+function showRoundBanner (found, round, who) {
+  const counts = round.map(group => `${group.apis.length} ${STATUS_TEXT[group.status].toLowerCase()}`).join(', ')
+  const emails = round.map(group => {
+    const email = decisionEmail(found, group, requesterLink(found))
+    return `
+      <details class="govuk-details govuk-!-margin-bottom-2">
+        <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the ${escapeHtml(email.template)} email</span></summary>
+        <div class="govuk-details__text">
+          <p class="govuk-body"><strong>Subject:</strong> ${escapeHtml(email.subject)}</p>
+          ${email.body}
+          <p class="govuk-body">HMCTS API Marketplace</p>
+        </div>
+      </details>`
+  }).join('')
+  document.getElementById('admin-heading').parentElement.insertAdjacentHTML('afterbegin', `
+    <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="decision-banner-title" data-module="govuk-notification-banner" id="decision-recorded">
+      <div class="govuk-notification-banner__header">
+        <h2 class="govuk-notification-banner__title" id="decision-banner-title">Success</h2>
+      </div>
+      <div class="govuk-notification-banner__content">
+        <p class="govuk-notification-banner__heading">Decisions recorded: ${escapeHtml(counts)}</p>
+        <p class="govuk-body">We have sent ${escapeHtml(who)} ${plural(round.length, 'email', 'emails')}.</p>
+        ${emails}
+      </div>
+    </div>`)
+}
+
+// The request, if this page can be used for it; otherwise the not found page, or a way back.
+function requestForDecisions (data) {
+  const found = data.request(query('reference'))
+  if (!found || !features.isOn(FEATURE) || !features.isOn(SELF_SERVE) || !Array.isArray(found.apiItems)) {
+    notFound()
+    return null
+  }
+  if (!productionRequests.find(found.reference)) {
+    document.getElementById('admin-content').innerHTML = `
+      <h1 class="govuk-heading-l">Decisions cannot be recorded on this request</h1>
+      <p class="govuk-body">This request is made-up example data. Try one you made in this browser.</p>`
+    return null
+  }
+  return found
+}
+
+function requestPage (found) {
+  return `../detail/?reference=${encodeURIComponent(found.reference)}`
+}
+
+function cancelLink (found) {
+  return `<p class="govuk-body"><a class="govuk-link" href="${requestPage(found)}" id="decisions-cancel">Cancel and go back to the request</a></p>`
+}
+
+function wireCancel () {
+  const cancel = document.getElementById('decisions-cancel')
+  if (cancel) cancel.addEventListener('click', clearDraft)
+}
+
+function renderDecide (data) {
+  const found = requestForDecisions(data)
+  if (!found) return
+
+  let draft = query('start') ? null : readDraft(found.reference)
+  if (!draft) {
+    draft = { reference: found.reference, apis: waitingApis(found), choices: {} }
+    writeDraft(draft)
+  }
+  // Going back to this page keeps the answers, so the address no longer says to start again.
+  if (query('start')) window.history.replaceState(null, '', window.location.pathname + window.location.search.replace(/&start=1/, ''))
+  if (!draft.apis.length) { window.location.replace(requestPage(found)); return }
+  const index = Math.min(Math.max(parseInt(query('api'), 10) || 1, 1), draft.apis.length)
+  const api = draft.apis[index - 1]
+  const chosen = draft.choices[api] || {}
+  const changing = !!query('change')
+  const owner = data.user(found.ownerId)
+  const heading = `What is your decision on ${api}?`
+  document.title = `${heading} - HMCTS API Marketplace - GOV.UK`
+
+  const application = applications.find(found.applicationId)
+  const added = !!(application && application.production)
+  const options = DECISIONS
+    .map(d => (d.value === 'APPROVED' && added ? { ...d, hint: 'It is added to their production credentials straight away. Their client ID and secret stay the same.' } : d))
+    .concat({ value: NOT_DECIDED, text: 'Not decided yet', hint: 'It stays as it is and is not in the emails this time.' })
+  const radios = options.map((d, i) => `
+    ${d.value === NOT_DECIDED ? '<div class="govuk-radios__divider">or</div>' : ''}
+    <div class="govuk-radios__item">
+      <input class="govuk-radios__input" id="decision${i ? '-' + (i + 1) : ''}" name="decision" type="radio" value="${d.value}" aria-describedby="decision-${i + 1}-hint"${chosen.status === d.value ? ' checked' : ''}>
+      <label class="govuk-label govuk-radios__label" for="decision${i ? '-' + (i + 1) : ''}">${escapeHtml(d.text)}</label>
+      <div id="decision-${i + 1}-hint" class="govuk-hint govuk-radios__hint">${escapeHtml(d.hint)}</div>
+    </div>`).join('')
+
+  document.getElementById('admin-decide').innerHTML = `
+    <form novalidate id="decision-form">
+      <div class="govuk-form-group">
+        <fieldset class="govuk-fieldset">
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--l">
+            <span class="govuk-caption-l">${escapeHtml(found.reference)}: API ${index} of ${draft.apis.length}</span>
+            <h1 class="govuk-fieldset__heading" id="admin-heading">${escapeHtml(heading)}</h1>
+          </legend>
+          <p class="govuk-body">Application: ${escapeHtml(found.applicationName)}. Requested by ${escapeHtml(owner ? owner.name : 'not known')}.</p>
+          <div class="govuk-radios" data-module="govuk-radios">${radios}</div>
+        </fieldset>
+      </div>
+      <div class="govuk-form-group govuk-character-count" data-module="govuk-character-count" data-maxlength="${NOTE_MAX}" id="decision-note-count">
+        <label class="govuk-label govuk-label--s" for="decision-note">Message to the requester about ${escapeHtml(api)}</label>
+        <div class="govuk-hint" id="decision-note-hint">Goes in the email and on their request page. Optional when approving.</div>
+        <textarea class="govuk-textarea govuk-js-character-count" id="decision-note" name="decision-note" rows="4" aria-describedby="decision-note-hint decision-note-info">${escapeHtml(chosen.note || '')}</textarea>
+        <div id="decision-note-info" class="govuk-hint govuk-character-count__message">You can enter up to 2,000 characters</div>
+      </div>
+      <button type="submit" class="govuk-button" data-module="govuk-button" id="decision-continue">Continue</button>
+    </form>
+    ${cancelLink(found)}`
+
+  new CharacterCount(document.getElementById('decision-note-count')) // eslint-disable-line no-new
+  wireCancel()
+  const form = document.getElementById('decision-form')
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    const status = (form.querySelector('input[name="decision"]:checked') || {}).value
+    const note = form.elements['decision-note'].value.trim()
+    const errors = decisionErrors(status, note)
+    showFormErrors(form, errors)
+    if (errors.length) return
+    draft.choices[api] = { status, note: status === NOT_DECIDED ? '' : note }
+    writeDraft(draft)
+    const unanswered = draft.apis.findIndex(name => !draft.choices[name])
+    window.location.href = changing || unanswered === -1
+      ? `../check-decisions/?reference=${encodeURIComponent(found.reference)}`
+      : `./?reference=${encodeURIComponent(found.reference)}&api=${unanswered + 1}`
+  })
+}
+
+// The decisions made, grouped as the emails go: one for each decision, listing its APIs. Once an
+// application has production credentials, APIs approved later are added to them straight away, as
+// the client ID and secret stay the same, so the Approved email says so instead of asking the
+// requester to get credentials.
+function roundOf (draft, found) {
+  const application = applications.find(found.applicationId)
+  const added = !!(application && application.production)
+  return ROUND_ORDER.map(status => {
+    const apis = draft.apis.filter(api => draft.choices[api].status === status)
+    return { status, apis, messages: apis.map(api => ({ api, note: draft.choices[api].note })), ...(status === 'APPROVED' && added ? { addedToCredentials: true } : {}) }
+  }).filter(group => group.apis.length)
+}
+
+function renderCheckDecisions (data) {
+  const found = requestForDecisions(data)
+  if (!found) return
+  const draft = readDraft(found.reference)
+  const decide = `../decide/?reference=${encodeURIComponent(found.reference)}`
+  if (!draft) { window.location.replace(`${decide}&api=1&start=1`); return }
+  const unanswered = draft.apis.findIndex(name => !draft.choices[name])
+  if (unanswered !== -1) { window.location.replace(`${decide}&api=${unanswered + 1}`); return }
+
+  const owner = data.user(found.ownerId)
+  const who = owner ? `${owner.name} (${owner.email})` : 'the requester'
+  const round = roundOf(draft, found)
+  const undecided = draft.apis.filter(api => draft.choices[api].status === NOT_DECIDED)
+  document.title = 'Check your decisions - HMCTS API Marketplace - GOV.UK'
+
+  const rows = draft.apis.map((api, i) => {
+    const choice = draft.choices[api]
+    const value = choice.status === NOT_DECIDED
+      ? 'Not decided yet'
+      : `${statusTag(choice.status)}${choice.note ? `<p class="govuk-body govuk-!-margin-top-2 govuk-!-margin-bottom-0">${escapeHtml(choice.note)}</p>` : ''}`
+    return `
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">${escapeHtml(api)}</dt>
+        <dd class="govuk-summary-list__value">${value}</dd>
+        <dd class="govuk-summary-list__actions"><a class="govuk-link" href="${decide}&api=${i + 1}&change=1">Change<span class="govuk-visually-hidden"> the decision on ${escapeHtml(api)}</span></a></dd>
+      </div>`
+  }).join('')
+
+  const emails = round.map(group => {
+    const email = decisionEmail(found, group, requesterLink(found))
+    return `
+      <details class="govuk-details govuk-!-margin-bottom-3">
+        <summary class="govuk-details__summary"><span class="govuk-details__summary-text">${escapeHtml(email.template)} email: ${escapeHtml(group.apis.join(', '))}</span></summary>
+        <div class="govuk-details__text">
+          <p class="govuk-body"><strong>Subject:</strong> ${escapeHtml(email.subject)}</p>
+          ${email.body}
+          <p class="govuk-body">HMCTS API Marketplace</p>
+        </div>
+      </details>`
+  }).join('')
+
+  document.getElementById('admin-check-decisions').innerHTML = `
+    <span class="govuk-caption-l">${escapeHtml(found.reference)}</span>
+    <h1 class="govuk-heading-l" id="admin-heading">Check your decisions</h1>
+    <dl class="govuk-summary-list" id="decisions-summary">${rows}</dl>
+    ${round.length
+      ? `
+        <h2 class="govuk-heading-m">Emails to ${escapeHtml(owner ? owner.name : 'the requester')}</h2>
+        <p class="govuk-body">We will send ${escapeHtml(who)} ${plural(round.length, 'email', 'emails')}, one for each decision you have made.</p>
+        ${emails}
+        ${undecided.length ? `<p class="govuk-body">${escapeHtml(undecided.join(', '))} ${undecided.length === 1 ? 'is' : 'are'} not in these emails, as you have not decided yet.</p>` : ''}
+        <form novalidate id="decisions-form">
+          <button type="submit" class="govuk-button" data-module="govuk-button" id="decisions-save">Record decisions and email ${escapeHtml(owner ? owner.name : 'the requester')}</button>
+        </form>`
+      : `
+        <div class="govuk-inset-text">You have not made a decision on any API, so there is nothing to record. Change a decision, or go back to the request.</div>`}
+    ${cancelLink(found)}`
+
+  wireCancel()
+  const form = document.getElementById('decisions-form')
+  if (!form) return
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    const me = user.current()
+    const decidedAt = new Date().toISOString()
+    const decidedBy = { name: me.name, email: me.email }
+    // One history row for each API, all with the same time.
+    const added = round.flatMap(group => group.messages.map(item => ({ status: group.status, note: item.note, apis: [item.api], decidedAt, decidedBy })))
+    const items = found.apiItems.map(api => {
+      const choice = draft.choices[api.text]
+      return choice && choice.status !== NOT_DECIDED ? { ...api, status: choice.status } : api
+    })
+    const changes = { decisions: (found.decisions || []).concat(added), apiItems: items }
+    const statuses = new Set(items.map(api => api.status))
+    if (statuses.size === 1) changes.status = items[0].status
+    productionRequests.update(found.reference, changes)
+    // In the real service the backend would grant the API's role and make its subscription key.
+    const approved = round.find(group => group.addedToCredentials)
+    if (approved) {
+      const application = applications.find(found.applicationId)
+      productionCredentials.generate(application.id, application.apis.filter(api => approved.apis.includes(api.text)))
+    }
+    clearDraft()
+    try {
+      window.sessionStorage.setItem(DECISION_KEY, JSON.stringify({ reference: found.reference, round }))
+    } catch (e) { /* the page still shows the decisions */ }
+    window.location.href = requestPage(found)
+  })
+}
+
 const RENDERERS = {
   '': renderOverview,
   users: renderUsers,
@@ -516,7 +819,9 @@ const RENDERERS = {
   applications: renderApplications,
   'applications/detail': renderApplication,
   'production-requests': renderRequests,
-  'production-requests/detail': renderRequest
+  'production-requests/detail': renderRequest,
+  'production-requests/decide': renderDecide,
+  'production-requests/check-decisions': renderCheckDecisions
 }
 
 async function start () {

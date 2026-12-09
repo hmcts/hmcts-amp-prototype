@@ -85,6 +85,8 @@ const DECISION_TEXT = {
 // decision with its own GOV.UK Notify template (Approved, More information needed, Declined),
 // filling in the application, the reference, the APIs and, if the admin wrote one, their message.
 // Here the admin page shows it. `link` is the request page, relative to the caller.
+// With requests for each API, the decisions recorded together are sent as one email for each
+// decision: `decision.apis` names its APIs and `decision.messages` holds each API's message.
 const DECISION_TEMPLATES = {
   APPROVED: {
     subject: 'Approved',
@@ -102,8 +104,22 @@ const DECISION_TEMPLATES = {
   }
 }
 
+function message (decision, paragraph) {
+  const notes = (decision.messages || []).filter(item => item.note)
+  if (notes.length) {
+    return paragraph('Message from the Data Access Team:') +
+      `<ul class="govuk-list govuk-list--bullet">${notes.map(item => `<li>${escapeHtml(item.api)}: ${escapeHtml(item.note)}</li>`).join('')}</ul>`
+  }
+  return decision.note ? paragraph('Message from the Data Access Team:') + paragraph(escapeHtml(decision.note)) : ''
+}
+
+// For APIs approved once the application already has production credentials: they are added
+// straight away, so there is nothing for the requester to get.
+const addedToCredentials = apis => `${list(apis)} ${apis.length === 1 ? 'has' : 'have'} been added to your production credentials. Your client ID and secret are unchanged. Sign in to the HMCTS API Marketplace to see the production subscription ${apis.length === 1 ? 'key' : 'keys'} on the application page.`
+
 export function decisionEmail (request, decision, link) {
   const template = DECISION_TEMPLATES[decision.status]
+  const next = decision.addedToCredentials ? addedToCredentials(decision.apis || []) : template.next
   const paragraph = text => `<p class="govuk-body">${text}</p>`
   const apis = decision.apis && decision.apis.length ? `<br>APIs: ${list(decision.apis)}` : ''
   return {
@@ -112,8 +128,8 @@ export function decisionEmail (request, decision, link) {
     body: `
       <h3 class="govuk-heading-s">${template.heading}</h3>
       ${paragraph(`Application: ${escapeHtml(request.applicationName)}<br>Request reference: ${escapeHtml(request.reference)}${apis}`)}
-      ${template.next ? paragraph(template.next) : ''}
-      ${decision.note ? paragraph('Message from the Data Access Team:') + paragraph(escapeHtml(decision.note)) : ''}
+      ${next ? paragraph(next) : ''}
+      ${message(decision, paragraph)}
       ${paragraph(`View your request: <a class="govuk-link" href="${link}">${escapeHtml(request.reference)}</a>`)}
       ${paragraph('If you have any questions, contact us through Help and support.')}`
   }
