@@ -1,4 +1,4 @@
-import { productionRequests } from './store.js?v=7ed7f1cd73'
+import { productionRequests } from './store.js?v=34a083f43b'
 
 // Phase 2: production requests for each API (feature 'production-request-per-api'). Not in the
 // real service, where a request belongs to a whole application and records no APIs. Here a

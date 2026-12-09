@@ -1,10 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=7ed7f1cd73'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=7ed7f1cd73'
-import { features } from './features.js?v=7ed7f1cd73'
-import { answerRows } from './triage.js?v=7ed7f1cd73'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=7ed7f1cd73'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=7ed7f1cd73'
-import * as inactive from './inactive-applications.js?v=7ed7f1cd73'
+import { CharacterCount } from './govuk-frontend.min.js?v=34a083f43b'
+import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=34a083f43b'
+import { features } from './features.js?v=34a083f43b'
+import { answerRows } from './triage.js?v=34a083f43b'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=34a083f43b'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=34a083f43b'
+import * as inactive from './inactive-applications.js?v=34a083f43b'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
@@ -364,7 +364,7 @@ function renderDecision (found, owner, perApi) {
           <p class="govuk-notification-banner__heading">Decision recorded: ${escapeHtml(STATUS_TEXT[recorded.decision.status])}</p>
           <p class="govuk-body">We have emailed ${escapeHtml(who)}.</p>
           <details class="govuk-details govuk-!-margin-bottom-0">
-            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email</span></summary>
+            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email (${escapeHtml(email.template)} template)</span></summary>
             <div class="govuk-details__text" id="decision-email">
               <p class="govuk-body"><strong>Subject:</strong> ${escapeHtml(email.subject)}</p>
               ${email.body}

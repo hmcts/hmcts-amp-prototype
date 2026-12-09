@@ -364,7 +364,7 @@ function renderDecision (found, owner, perApi) {
           <p class="govuk-notification-banner__heading">Decision recorded: ${escapeHtml(STATUS_TEXT[recorded.decision.status])}</p>
           <p class="govuk-body">We have emailed ${escapeHtml(who)}.</p>
           <details class="govuk-details govuk-!-margin-bottom-0">
-            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email</span></summary>
+            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email (${escapeHtml(email.template)} template)</span></summary>
             <div class="govuk-details__text" id="decision-email">
               <p class="govuk-body"><strong>Subject:</strong> ${escapeHtml(email.subject)}</p>
               ${email.body}
