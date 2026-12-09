@@ -60,6 +60,8 @@
   { "view": "admin/applications/detail.njk",  "url": "/admin/applications/detail/" },
   { "view": "admin/production-requests/index.njk",  "url": "/admin/production-requests/" },
   { "view": "admin/production-requests/detail.njk", "url": "/admin/production-requests/detail/" },
+  { "view": "admin/production-requests/decide.njk", "url": "/admin/production-requests/decide/" },
+  { "view": "admin/production-requests/check-decisions.njk", "url": "/admin/production-requests/check-decisions/" },
 
   { "view": "prototype-settings.njk", "url": "/prototype-settings/" }
 ]

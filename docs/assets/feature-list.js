@@ -2,7 +2,7 @@ export default [
   {
     "id": "production-request-per-api",
     "name": "Production requests for each API",
-    "description": "A production credentials request covers the APIs you choose, and each API gets its own outcome, because the Data Access Team review each API in an application. You can ask for more of an application's APIs later, with your earlier answers filled in. On the application page, the Production section lists the APIs in a table with each one's status and what you can do next, and its production subscription key folded under it once made.",
+    "description": "A production credentials request covers the APIs you choose, and each API gets its own outcome, because the Data Access Team review each API in an application. You can ask for more of an application's APIs later, with your earlier answers filled in. On the application page, the Production section lists the APIs in a table with each one's status and what you can do next, and its production subscription key folded under it once made. With 'Get production credentials yourself' on, an admin records a decision on each API in turn, can leave one not decided yet, and checks them all before anything is saved; the requester gets one email for each decision made, listing its APIs.",
     "default": false
   },
   {

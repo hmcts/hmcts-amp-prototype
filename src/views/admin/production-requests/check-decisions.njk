@@ -1,0 +1,17 @@
+{% extends "template.njk" %}
+
+{% set pageTitle = "Check your decisions - HMCTS API Marketplace - GOV.UK" %}
+{% set section = "admin" %}
+
+{# Phase 2, production requests for each API with getting production credentials yourself: the
+   decisions made on each API's page, and the emails they will send, before anything is saved.
+   Not in the real service. admin.js fills it in. #}
+{% block content %}
+{% include "admin/denied.njk" %}
+
+<div id="admin-content" hidden>
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds" id="admin-check-decisions"></div>
+  </div>
+</div>
+{% endblock %}
