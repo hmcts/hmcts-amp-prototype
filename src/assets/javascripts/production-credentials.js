@@ -293,6 +293,42 @@ function prefillFrom (form, request) {
   }
 }
 
+// The application and the APIs ticked on its Production tab, if the form was started from there:
+// from the address, or from a saved draft that was. Only APIs not yet in a request count.
+function fixedApis (saved) {
+  const fromAddress = query('apis')
+  if (!fromAddress && !saved.fixedApis) return null
+  // A draft started from one application's Production tab does not carry over to another.
+  if (!fromAddress && query('application') && query('application') !== answers.get(JOURNEY).application) return null
+  const application = applications.find(saved.application)
+  if (!application) return null
+  const wanted = fromAddress ? fromAddress.split(',') : (saved['production-apis'] || [])
+  const apis = uncovered(application).filter(api => wanted.includes(api.value))
+  return apis.length ? { application, apis } : null
+}
+
+// Instead of asking which application and which APIs, shows them. The choice is still made by the
+// hidden radio and checkboxes, so the form is checked as before.
+function showFixedApis (form, fixed) {
+  const { application, apis } = fixed
+  const radio = form.querySelector(`input[name="application"][value="${application.id}"]`)
+  if (radio) radio.checked = true
+  const radios = form.querySelector('.govuk-radios')
+  if (radios) radios.closest('.govuk-form-group').hidden = true
+  const group = document.getElementById('production-apis-group')
+  if (group) group.hidden = true
+  form.insertAdjacentHTML('afterbegin', `
+    <h2 class="govuk-heading-m">What you are asking for</h2>
+    <dl class="govuk-summary-list" id="production-fixed-apis">
+      ${summaryRowsHtml([
+        { key: 'Application', value: application.name },
+        { key: 'APIs', html: apiListHtml(apis) }
+      ])}
+    </dl>
+    <p class="govuk-body"><a class="govuk-link" href="../applications/detail/?id=${encodeURIComponent(application.id)}#production" id="change-fixed-apis">Change the APIs on the application page</a></p>`)
+  prefillFrom(form, latestRequest(application.id))
+}
+
 function renderForm () {
   const form = document.getElementById('production-form')
   const none = document.getElementById('no-applications')
@@ -308,6 +344,9 @@ function renderForm () {
   if (!choices.length) return
 
   const saved = { ...answers.get(JOURNEY), ...(query('application') ? { application: query('application') } : {}) }
+  // With requests for each API, APIs ticked on the application's Production tab come in the address,
+  // and are then shown, not asked for again. A saved draft that started that way keeps them.
+  const fixed = perApi() ? fixedApis(saved) : null
   form.querySelector('.govuk-radios').innerHTML = radiosHtml(choices, saved.application)
 
   RADIO_FIELDS.forEach(name => {
@@ -327,7 +366,9 @@ function renderForm () {
   })
   showFollowUpsWhenNeeded(form)
 
-  if (perApi()) {
+  if (fixed) {
+    showFixedApis(form, fixed)
+  } else if (perApi()) {
     const hint = document.getElementById('application-hint')
     if (hint) hint.textContent = 'You then choose which of its APIs you need production access to.'
     const update = isChange => {
@@ -346,6 +387,11 @@ function renderForm () {
     const checked = name => (form.querySelector(`input[name="${name}"]:checked`) || {}).value || ''
     const values = { application: checked('application') }
     if (perApi()) values['production-apis'] = Array.from(form.querySelectorAll('input[name="production-apis"]:checked')).map(box => box.value)
+    if (fixed) {
+      values.application = fixed.application.id
+      values['production-apis'] = fixed.apis.map(api => api.value)
+    }
+    values.fixedApis = !!fixed
     RADIO_FIELDS.forEach(name => { values[name] = checked(name) })
     values['data-recipients'] = Array.from(form.querySelectorAll('input[name="data-recipients"]:checked')).map(box => box.value)
     TEXT_FIELDS.forEach(name => { values[name] = (document.getElementById(name).value || '').trim() })
@@ -359,12 +405,19 @@ function renderForm () {
   })
 }
 
+// APIs one to a line. A single API needs no bullet.
+function apiListHtml (apis) {
+  return apis.length === 1
+    ? escapeHtml(apis[0].text)
+    : `<ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
+}
+
 function summaryRowsHtml (rows, changeHref) {
   return rows.map(row => `
-    <div class="govuk-summary-list__row">
+    <div class="govuk-summary-list__row${changeHref && row.change === false ? ' govuk-summary-list__row--no-actions' : ''}">
       <dt class="govuk-summary-list__key">${escapeHtml(row.key)}</dt>
-      <dd class="govuk-summary-list__value">${escapeHtml(row.value)}</dd>
-      ${changeHref ? `<dd class="govuk-summary-list__actions"><a class="govuk-link" href="${changeHref}">Change<span class="govuk-visually-hidden"> ${escapeHtml(row.key.toLowerCase())}</span></a></dd>` : ''}
+      <dd class="govuk-summary-list__value">${row.html || escapeHtml(row.value)}</dd>
+      ${changeHref && row.change !== false ? `<dd class="govuk-summary-list__actions"><a class="govuk-link" href="${changeHref}">Change<span class="govuk-visually-hidden"> ${escapeHtml(row.key.toLowerCase())}</span></a></dd>` : ''}
     </div>`).join('')
 }
 
@@ -395,8 +448,8 @@ function renderCheckAnswers () {
   const list = document.getElementById('production-answers')
   if (list) {
     list.innerHTML = summaryRowsHtml([
-      { key: 'Application', value: application.name },
-      { key: 'APIs', value: chosenApis.map(api => api.text).join(', ') || 'None' },
+      { key: 'Application', value: application.name, change: !draft.fixedApis },
+      { key: 'APIs', value: 'None', html: chosenApis.length ? apiListHtml(chosenApis) : '', change: !draft.fixedApis },
       { key: 'Organisation', value: label(ORGANISATION_TYPES, draft['organisation-type']) },
       { key: 'Team name (and organisation if external to HMCTS?)', value: draft.organisation },
       { key: 'Go-live date', value: formatDate(goLiveDate(draft).toISOString()) },

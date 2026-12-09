@@ -1,10 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=017ea55f2e'
-import { user, applications, productionRequests, DUMMY_USER } from './store.js?v=017ea55f2e'
-import { features } from './features.js?v=017ea55f2e'
-import { answerRows } from './triage.js?v=017ea55f2e'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=017ea55f2e'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=017ea55f2e'
-import * as inactive from './inactive-applications.js?v=017ea55f2e'
+import { CharacterCount } from './govuk-frontend.min.js?v=4b1d33a5f4'
+import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js?v=4b1d33a5f4'
+import { features } from './features.js?v=4b1d33a5f4'
+import { answerRows } from './triage.js?v=4b1d33a5f4'
+import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=4b1d33a5f4'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=4b1d33a5f4'
+import * as inactive from './inactive-applications.js?v=4b1d33a5f4'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
@@ -103,6 +103,12 @@ function table (caption, head, rows, emptyText) {
       </tbody>
     </table>
     </div>`
+}
+
+// APIs one to a line. A single API needs no bullet.
+function apiListHtml (apis) {
+  if (apis.length < 2) return escapeHtml(apis.length ? apis[0].text : 'None')
+  return `<ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
 }
 
 function summaryRows (rows) {
@@ -316,7 +322,7 @@ function renderRequest (data) {
     ...(found.organisationType ? [[ORGANISATION, escapeHtml(answer(ORGANISATION))]] : []),
     ['Organisation or team name', escapeHtml(found.organisation)],
     ['Application', application ? link(`../../applications/detail/?id=${application.id}`, application.name) : escapeHtml(found.applicationName)],
-    ['APIs', escapeHtml(shownApis(found, application).map(api => api.text).join(', ') || 'None')]
+    ['APIs', apiListHtml(shownApis(found, application))]
   ])
 
   // The same as the requester's page, from the same rows; here the application links to its admin page.
@@ -649,7 +655,11 @@ function renderDecide (data) {
   const heading = `What is your decision on ${api}?`
   document.title = `${heading} - HMCTS API Marketplace - GOV.UK`
 
-  const options = DECISIONS.concat({ value: NOT_DECIDED, text: 'Not decided yet', hint: 'It stays as it is and is not in the emails this time.' })
+  const application = applications.find(found.applicationId)
+  const added = !!(application && application.production)
+  const options = DECISIONS
+    .map(d => (d.value === 'APPROVED' && added ? { ...d, hint: 'It is added to their production credentials straight away. Their client ID and secret stay the same.' } : d))
+    .concat({ value: NOT_DECIDED, text: 'Not decided yet', hint: 'It stays as it is and is not in the emails this time.' })
   const radios = options.map((d, i) => `
     ${d.value === NOT_DECIDED ? '<div class="govuk-radios__divider">or</div>' : ''}
     <div class="govuk-radios__item">
@@ -699,11 +709,16 @@ function renderDecide (data) {
   })
 }
 
-// The decisions made, grouped as the emails go: one for each decision, listing its APIs.
-function roundOf (draft) {
+// The decisions made, grouped as the emails go: one for each decision, listing its APIs. Once an
+// application has production credentials, APIs approved later are added to them straight away, as
+// the client ID and secret stay the same, so the Approved email says so instead of asking the
+// requester to get credentials.
+function roundOf (draft, found) {
+  const application = applications.find(found.applicationId)
+  const added = !!(application && application.production)
   return ROUND_ORDER.map(status => {
     const apis = draft.apis.filter(api => draft.choices[api].status === status)
-    return { status, apis, messages: apis.map(api => ({ api, note: draft.choices[api].note })) }
+    return { status, apis, messages: apis.map(api => ({ api, note: draft.choices[api].note })), ...(status === 'APPROVED' && added ? { addedToCredentials: true } : {}) }
   }).filter(group => group.apis.length)
 }
 
@@ -718,7 +733,7 @@ function renderCheckDecisions (data) {
 
   const owner = data.user(found.ownerId)
   const who = owner ? `${owner.name} (${owner.email})` : 'the requester'
-  const round = roundOf(draft)
+  const round = roundOf(draft, found)
   const undecided = draft.apis.filter(api => draft.choices[api].status === NOT_DECIDED)
   document.title = 'Check your decisions - HMCTS API Marketplace - GOV.UK'
 
@@ -783,6 +798,12 @@ function renderCheckDecisions (data) {
     const statuses = new Set(items.map(api => api.status))
     if (statuses.size === 1) changes.status = items[0].status
     productionRequests.update(found.reference, changes)
+    // In the real service the backend would grant the API's role and make its subscription key.
+    const approved = round.find(group => group.addedToCredentials)
+    if (approved) {
+      const application = applications.find(found.applicationId)
+      productionCredentials.generate(application.id, application.apis.filter(api => approved.apis.includes(api.text)))
+    }
     clearDraft()
     try {
       window.sessionStorage.setItem(DECISION_KEY, JSON.stringify({ reference: found.reference, round }))
