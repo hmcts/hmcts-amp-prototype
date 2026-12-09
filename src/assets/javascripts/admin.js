@@ -105,12 +105,6 @@ function table (caption, head, rows, emptyText) {
     </div>`
 }
 
-// APIs one to a line. A single API needs no bullet.
-function apiListHtml (apis) {
-  if (apis.length < 2) return escapeHtml(apis.length ? apis[0].text : 'None')
-  return `<ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
-}
-
 function summaryRows (rows) {
   return rows.map(([key, value]) => `
     <div class="govuk-summary-list__row">
@@ -321,9 +315,16 @@ function renderRequest (data) {
     ['Requested by', owner ? `${link(`../../users/detail/?id=${encodeURIComponent(owner.id)}`, owner.name)}<br>${escapeHtml(owner.email)}` : 'Not known'],
     ...(found.organisationType ? [[ORGANISATION, escapeHtml(answer(ORGANISATION))]] : []),
     ['Organisation or team name', escapeHtml(found.organisation)],
-    ['Application', application ? link(`../../applications/detail/?id=${application.id}`, application.name) : escapeHtml(found.applicationName)],
-    ['APIs', apiListHtml(shownApis(found, application))]
+    ['Application', application ? link(`../../applications/detail/?id=${application.id}`, application.name) : escapeHtml(found.applicationName)]
   ])
+
+  // As the real service: the request's APIs as a list, or None. The made-up requests name none, so
+  // they show their application's, as the backend would have stored them.
+  const named = shownApis(found, application).map(api => api.text)
+  const list = document.getElementById('request-apis')
+  if (list) list.outerHTML = named.length
+    ? `<ul class="govuk-list govuk-list--bullet" id="request-apis">${named.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>`
+    : '<p class="govuk-body" id="request-apis">None</p>'
 
   // The same as the requester's page, from the same rows; here the application links to its admin page.
   const apis = document.getElementById('admin-request-apis')
