@@ -29,9 +29,13 @@
       <h2 class="govuk-heading-m">Who asked</h2>
       {{ govukSummaryList({ rows: [], attributes: { id: "request-who-asked" } }) }}
 
-      {# Phase 2, production requests for each API: each API's own status. #}
+      {# As the real service: the APIs as a list, or None. admin.js fills it in. #}
+      <h2 class="govuk-heading-m">APIs in this request</h2>
+      <div data-feature-off="production-request-per-api">
+        <ul class="govuk-list govuk-list--bullet" id="request-apis"></ul>
+      </div>
+      {# Phase 2, production requests for each API: each API with its own status instead. #}
       <div data-feature="production-request-per-api" hidden>
-        <h2 class="govuk-heading-m">APIs in this request</h2>
         <dl class="govuk-summary-list" id="admin-request-apis"></dl>
       </div>
 
