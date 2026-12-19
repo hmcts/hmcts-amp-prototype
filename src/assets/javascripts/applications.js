@@ -478,6 +478,8 @@ function renderDetail (application) {
 
   const change = document.getElementById('change-apis')
   if (change) change.setAttribute('href', `../apis/?id=${application.id}`)
+  const addApi = document.getElementById('production-add-api-link')
+  if (addApi) addApi.setAttribute('href', `../apis/?id=${application.id}`)
   showNotice()
 
   const remove = document.getElementById('delete-application')
@@ -705,6 +707,7 @@ function showNotice () {
       </div>
       <div class="govuk-notification-banner__content">
         <p class="govuk-notification-banner__heading">${escapeHtml(notice.text)}</p>
+        ${notice.next ? `<p class="govuk-body">${notice.next}</p>` : ''}
       </div>
     </div>`)
 }
@@ -772,7 +775,11 @@ function renderEditApis (application) {
         title: 'Success',
         text: added.length || removed.length
           ? `APIs updated: ${added.length} added, ${removed.length} removed. Each API added has its own new subscription key.`
-          : 'No changes were made to the APIs.'
+          : 'No changes were made to the APIs.',
+        // Phase 2, production requests for each API: an API added is tried first, then requested.
+        next: added.length && features.isOn(FEATURE)
+          ? `When you have tried ${added.length === 1 ? 'it' : 'them'}, request production access ${features.isOn('application-page-tabs') ? 'on the' : 'under'} <a class="govuk-link" href="../detail/?id=${application.id}#production">Production${features.isOn('application-page-tabs') ? ' tab' : ''}</a>.`
+          : ''
       }))
     } catch (e) { /* the page still shows the change */ }
     window.location.href = `../detail/?id=${application.id}`

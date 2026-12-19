@@ -118,6 +118,11 @@
       </div>
       <div id="production-request-access" hidden><button type="submit" class="govuk-button" data-module="govuk-button">Request access</button></div>
       </form>
+
+      {# Shown even when every API is in production. An API is added on Add or remove APIs, which
+         gives it a Try it now key, so it is tried before production access is requested. #}
+      <h2 class="govuk-heading-m">Using another API in production</h2>
+      <p class="govuk-body" id="production-add-api">To use another API, <a class="govuk-link" href="../apis/" id="production-add-api-link">add it to this application</a> and try it with your Try it now credentials first. It will then show here, under Going live, for you to request production access.</p>
     </div>
     </div>
 
