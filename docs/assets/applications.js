@@ -1,8 +1,8 @@
-import { applications, answers, productionRequests } from './store.js?v=439cb53451'
-import { features } from './features.js?v=439cb53451'
-import { FEATURE, coverage, statusTag } from './request-apis.js?v=439cb53451'
-import { on as selfServe, readyApis } from './production-access.js?v=439cb53451'
-import * as inactive from './inactive-applications.js?v=439cb53451'
+import { applications, answers, productionRequests } from './store.js?v=596c49a092'
+import { features } from './features.js?v=596c49a092'
+import { FEATURE, coverage, statusTag } from './request-apis.js?v=596c49a092'
+import { on as selfServe, readyApis } from './production-access.js?v=596c49a092'
+import * as inactive from './inactive-applications.js?v=596c49a092'
 
 const JOURNEY = 'new-application'
 // applications.maxPerUser in the real service's config.

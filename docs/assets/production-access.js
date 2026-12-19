@@ -1,6 +1,6 @@
-import { applications, productionRequests, productionCredentials, user } from './store.js?v=439cb53451'
-import { features } from './features.js?v=439cb53451'
-import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=439cb53451'
+import { applications, productionRequests, productionCredentials, user } from './store.js?v=596c49a092'
+import { features } from './features.js?v=596c49a092'
+import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js?v=596c49a092'
 
 // Phase 2: getting production credentials yourself (feature 'production-credentials-self-serve').
 // Not in the real service, where nothing moves a request on from Submitted and production

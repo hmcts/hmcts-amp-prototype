@@ -370,8 +370,8 @@ function renderDecision (found, owner, perApi) {
           <h2 class="govuk-notification-banner__title" id="decision-banner-title">Success</h2>
         </div>
         <div class="govuk-notification-banner__content">
-          <p class="govuk-notification-banner__heading">Decision recorded: ${escapeHtml(STATUS_TEXT[recorded.decision.status])}</p>
-          <p class="govuk-body">We have emailed ${escapeHtml(who)}.</p>
+          <h3 class="govuk-notification-banner__heading">Decision recorded</h3>
+          <p class="govuk-body">The requester has been emailed.</p>
           <details class="govuk-details govuk-!-margin-bottom-0">
             <summary class="govuk-details__summary"><span class="govuk-details__summary-text">See the email (${escapeHtml(email.template)} template)</span></summary>
             <div class="govuk-details__text" id="decision-email">
@@ -438,7 +438,7 @@ function renderDecision (found, owner, perApi) {
       </div>
       <div class="govuk-form-group govuk-character-count" data-module="govuk-character-count" data-maxlength="${NOTE_MAX}" id="decision-note-count">
         <label class="govuk-label govuk-label--s" for="decision-note">Message to the requester</label>
-        <div class="govuk-hint" id="decision-note-hint">Goes in the email and on their request page. Optional when approving.</div>
+        <div class="govuk-hint" id="decision-note-hint">Goes in the email and on their request page. Needed when you decline or ask for more information.</div>
         <textarea class="govuk-textarea govuk-js-character-count" id="decision-note" name="decision-note" rows="4" aria-describedby="decision-note-hint decision-note-info"></textarea>
         <div id="decision-note-info" class="govuk-hint govuk-character-count__message">You can enter up to 2,000 characters</div>
       </div>
@@ -485,16 +485,16 @@ const NOTE_MAX = 2000
 
 function decisionErrors (status, note) {
   const errors = []
-  if (!status) errors.push({ name: 'decision', text: 'Select the decision' })
+  if (!status) errors.push({ name: 'decision', text: 'Select a decision' })
   // A message is needed for More information needed and Declined, and then has a minimum length.
   // It is optional for the others, but never longer than the maximum.
   const needed = status === 'DECLINED' || status === 'MORE_INFORMATION_NEEDED'
   if (needed && !note) {
-    errors.push({ name: 'decision-note', text: status === 'DECLINED' ? 'Enter a message saying why it was declined' : 'Enter a message saying what information is needed' })
+    errors.push({ name: 'decision-note', text: 'Tell the requester what you need or why you turned them down' })
   } else if (needed && note.length < NOTE_MIN) {
     errors.push({ name: 'decision-note', text: 'Message must be 10 characters or more' })
   } else if (status !== NOT_DECIDED && note.length > NOTE_MAX) {
-    errors.push({ name: 'decision-note', text: 'Message must be 2,000 characters or less' })
+    errors.push({ name: 'decision-note', text: 'Message must be 2000 characters or fewer' })
   }
   return errors
 }
@@ -683,7 +683,7 @@ function renderDecide (data) {
       </div>
       <div class="govuk-form-group govuk-character-count" data-module="govuk-character-count" data-maxlength="${NOTE_MAX}" id="decision-note-count">
         <label class="govuk-label govuk-label--s" for="decision-note">Message to the requester about ${escapeHtml(api)}</label>
-        <div class="govuk-hint" id="decision-note-hint">Goes in the email and on their request page. Optional when approving.</div>
+        <div class="govuk-hint" id="decision-note-hint">Goes in the email and on their request page. Needed when you decline or ask for more information.</div>
         <textarea class="govuk-textarea govuk-js-character-count" id="decision-note" name="decision-note" rows="4" aria-describedby="decision-note-hint decision-note-info">${escapeHtml(chosen.note || '')}</textarea>
         <div id="decision-note-info" class="govuk-hint govuk-character-count__message">You can enter up to 2,000 characters</div>
       </div>
