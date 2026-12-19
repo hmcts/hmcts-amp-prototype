@@ -25,7 +25,7 @@
       attributes: { id: "delete-warning" }
     }) }}
 
-    <form method="post" action="/account/applications/delete" novalidate>
+    <form method="post" action="/account/applications/delete" novalidate data-hold-on-submit>
       <input type="hidden" name="confirm" value="yes">
       <div class="govuk-button-group">
         {{ govukButton({ text: "Yes, delete application", classes: "govuk-button--warning", preventDoubleClick: true, attributes: { id: "confirm-delete" } }) }}

@@ -112,6 +112,12 @@ img.court-image {
   max-width: 60px;
 }
 
+// As the real service: a button held while its form is being submitted.
+.govuk-button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 // Phase 2 candidate, inactive applications: controls that stand in for time passing. Dashed, so
 // they are not taken for part of the service.
 .app-prototype-panel {
