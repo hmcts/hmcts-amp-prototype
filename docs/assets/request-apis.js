@@ -1,4 +1,4 @@
-import { productionRequests } from './store.js?v=46bd032ede'
+import { productionRequests } from './store.js?v=0ffc77980a'
 
 // Phase 2: production requests for each API (feature 'production-request-per-api'). Not in the
 // real service, where a request belongs to a whole application and records no APIs. Here a
@@ -40,6 +40,12 @@ export function requestApis (request) {
   return (request.apis || []).map(name => ({ value: null, text: typeof name === 'string' ? name : name.text, status: request.status }))
 }
 
+// The APIs in a request that have their own answers about how the data will be used. None on a
+// request made before the form asked for each API: its answers are on the request itself.
+export function answeredApis (request) {
+  return (request.apiItems || []).filter(api => api.answers)
+}
+
 // The APIs to list on a request's page. A request that names none covers the whole application,
 // so its APIs are listed, each with the request's status.
 export function shownApis (request, application) {
@@ -76,7 +82,7 @@ export function uncovered (application) {
   return coverage(application).filter(entry => !entry.request).map(entry => entry.api)
 }
 
-// The application's most recent request, whose answers a new request starts from.
+// The application's most recent request, whose organisation and team name a new request starts from.
 export function latestRequest (applicationId) {
   const requests = productionRequests.forApplicationAll(applicationId)
   return requests.length ? requests[requests.length - 1] : null

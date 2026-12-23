@@ -1,0 +1,35 @@
+{% extends "template.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageTitle = "Request production credentials - HMCTS API Marketplace - GOV.UK" %}
+{% set section = "applications" %}
+{% set breadcrumbs = [
+  { text: "Home", href: "/" },
+  { text: "Request production credentials", href: "/account/production-credentials" }
+] %}
+
+{# Phase 2, production requests for each API: one page for each API in the request, at ?api= (1 for
+   the first). Not in the real service, which asks these questions once on form.njk.
+   production-credentials.js fills in the API and keeps the answers. #}
+{% block content %}
+<div data-feature-page="production-request-per-api">
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <span class="govuk-caption-xl" id="api-progress"></span>
+    <h1 class="govuk-heading-xl" id="api-name">Your use of this API</h1>
+
+    <p class="govuk-body" id="api-intro">The Data Access Team review each API separately, so answer these questions for this API only.</p>
+
+    <div id="api-reuse"></div>
+
+    <form method="post" action="/account/production-credentials/api" novalidate id="production-api-form">
+      {% set dataRequestHint = "Briefly describe the business purpose, what you are trying to achieve and how the data from this API will be used" %}
+      {% include "production-credentials/use-questions.njk" %}
+
+      {{ govukButton({ text: "Continue", attributes: { id: "production-api-continue" } }) }}
+    </form>
+  </div>
+</div>
+</div>
+{% endblock %}

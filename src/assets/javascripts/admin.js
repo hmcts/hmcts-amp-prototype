@@ -1,8 +1,8 @@
 import { CharacterCount } from './govuk-frontend.min.js'
 import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js'
 import { features } from './features.js'
-import { answerRows } from './triage.js'
-import { FEATURE, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js'
+import { answerRows, useRows } from './triage.js'
+import { FEATURE, answeredApis, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js'
 import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js'
 import * as inactive from './inactive-applications.js'
 
@@ -295,6 +295,11 @@ function renderRequests (data) {
     ]), '')
 }
 
+// How the data will be used, from an API's own answers or from a request that answered once.
+function useSummary (given) {
+  return summaryRows(useRows(given, formatDate).map(row => [row.key, escapeHtml(row.value)]))
+}
+
 function renderRequest (data) {
   const found = data.request(query('reference'))
   if (!found) { notFound(); return }
@@ -332,9 +337,17 @@ function renderRequest (data) {
     apis.innerHTML = summaryRows(shownApis(found, application).map(api => [api.text, apiStatusTag(api.status)]))
   }
   // Their answers: the rest of what they gave, as on their own request page.
-  document.getElementById('request-answers').innerHTML = summaryRows(rows
+  const theirAnswers = document.getElementById('request-answers')
+  theirAnswers.innerHTML = summaryRows(rows
     .filter(row => !['Application', ORGANISATION, TEAM].includes(row.key))
     .map(row => [row.key, escapeHtml(row.value)]))
+  // Phase 2, production requests for each API: the answers given for each one.
+  const byApi = answeredApis(found)
+  if (byApi.length) {
+    theirAnswers.outerHTML = byApi.map(api => `
+      <h3 class="govuk-heading-s">${escapeHtml(api.text)}</h3>
+      <dl class="govuk-summary-list" data-api-answers="${escapeHtml(api.value)}">${useSummary(api.answers)}</dl>`).join('')
+  }
 
   if (features.isOn(SELF_SERVE)) renderDecision(found, owner, perApi)
 }
@@ -654,6 +667,7 @@ function renderDecide (data) {
   const changing = !!query('change')
   const owner = data.user(found.ownerId)
   const heading = `What is your decision on ${api}?`
+  const own = answeredApis(found).find(item => item.text === api)
   document.title = `${heading} - HMCTS API Marketplace - GOV.UK`
 
   const application = applications.find(found.applicationId)
@@ -677,7 +691,10 @@ function renderDecide (data) {
             <span class="govuk-caption-l">${escapeHtml(found.reference)}: API ${index} of ${draft.apis.length}</span>
             <h1 class="govuk-fieldset__heading" id="admin-heading">${escapeHtml(heading)}</h1>
           </legend>
-          <p class="govuk-body">Application: ${escapeHtml(found.applicationName)}. Requested by ${escapeHtml(owner ? owner.name : 'not known')}.</p>
+          <p class="govuk-body">Application: ${escapeHtml(found.applicationName)}. Requested by ${escapeHtml(owner ? owner.name : 'not known')}, ${escapeHtml(found.organisation)}.</p>
+          <h2 class="govuk-heading-m">${own ? `Their answers about ${escapeHtml(api)}` : 'Their answers, for every API in the request'}</h2>
+          <dl class="govuk-summary-list" id="decision-answers">${useSummary(own ? own.answers : found)}</dl>
+          <h2 class="govuk-heading-m">Your decision</h2>
           <div class="govuk-radios" data-module="govuk-radios">${radios}</div>
         </fieldset>
       </div>

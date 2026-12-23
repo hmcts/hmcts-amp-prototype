@@ -49,6 +49,7 @@
   { "view": "applications/new/confirmation.njk",  "url": "/account/applications/new/confirmation/" },
 
   { "view": "production-credentials/form.njk",          "url": "/account/production-credentials/" },
+  { "view": "production-credentials/api.njk",           "url": "/account/production-credentials/api/" },
   { "view": "production-credentials/check-answers.njk", "url": "/account/production-credentials/check-answers/" },
   { "view": "production-credentials/confirmation.njk",  "url": "/account/production-credentials/confirmation/" },
   { "view": "production-credentials/view.njk",          "url": "/account/production-credentials/view/" },

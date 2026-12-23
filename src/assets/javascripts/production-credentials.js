@@ -1,7 +1,9 @@
-import { applications, answers, productionRequests } from './store.js'
+import { applications, answers, productionRequests, user, DUMMY_USER } from './store.js'
 import { features } from './features.js'
-import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_TEAM_ONLY, answerRows, label, triageRows } from './triage.js'
-import { FEATURE, coverage, latestRequest, requestApis, shownApis, statusSummary, statusTag, uncovered } from './request-apis.js'
+import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_TEAM_ONLY, answerRows, label, useRows } from './triage.js'
+import { FEATURE, answeredApis, coverage, latestRequest, requestApis, shownApis, statusSummary, statusTag, uncovered } from './request-apis.js'
+import { confirmationEmail, marketplaceEmail, reviewEmail } from './request-emails.js'
+import { emailDetails } from './inactive-applications.js'
 
 // Stands in for ProductionCredentialsController in web-api-marketplace: the same questions,
 // checks and messages, with the session and the backend replaced by browser storage.
@@ -17,8 +19,14 @@ const STATUS_TEXT = {
   DECLINED: 'Declined'
 }
 
-const TEXT_FIELDS = ['organisation', 'go-live-day', 'go-live-month', 'go-live-year', 'data-request', 'data-recipients-explanation', 'data-combined-description']
-const RADIO_FIELDS = ['call-volume', 'organisation-type', 'data-combined']
+// The questions about how the data will be used: asked once for the whole request, or for each API
+// when that feature is on. The others are always asked once.
+const USE_FIELDS = {
+  text: ['go-live-day', 'go-live-month', 'go-live-year', 'data-request', 'data-recipients-explanation', 'data-combined-description'],
+  radio: ['call-volume', 'data-combined'],
+  checkbox: ['data-recipients']
+}
+const REQUEST_FIELDS = { text: ['organisation'], radio: ['organisation-type'], checkbox: [] }
 
 function page () {
   const path = window.location.pathname.replace(/index\.html$/, '')
@@ -58,6 +66,10 @@ function goLiveDate (values) {
 }
 
 function validate (values) {
+  return perApi() ? validateRequest(values) : [...validateRequest(values), ...validateUse(values)]
+}
+
+function validateRequest (values) {
   const errors = []
   const chosen = applications.find(values.application)
   if (!chosen) {
@@ -79,6 +91,11 @@ function validate (values) {
   if (!values.organisation) {
     errors.push({ name: 'organisation', text: 'Enter your team name (and organisation if external to HMCTS)' })
   }
+  return errors
+}
+
+function validateUse (values) {
+  const errors = []
   const goLive = goLiveDate(values)
   if (!goLive) {
     errors.push({ name: 'go-live-day', text: 'Enter a real go-live date, for example 27 3 2027' })
@@ -251,44 +268,44 @@ function renderApiChoices (form, application, picked) {
     : ''
 }
 
-// Starts a further request for an application from the answers in its last one. Only empty
-// answers are filled in, and the go-live date is left for the person to give again.
+// Puts answers into a form's fields.
+function fillFields (form, fields, values) {
+  fields.radio.forEach(name => {
+    form.querySelectorAll(`input[name="${name}"]`).forEach(radio => { radio.checked = radio.value === values[name] })
+  })
+  fields.checkbox.forEach(name => {
+    form.querySelectorAll(`input[name="${name}"]`).forEach(box => { box.checked = (values[name] || []).includes(box.value) })
+  })
+  fields.text.forEach(name => {
+    const field = document.getElementById(name)
+    if (!field) return
+    field.value = values[name] || ''
+    field.dispatchEvent(new Event('input'))
+  })
+}
+
+function readFields (form, fields) {
+  const values = {}
+  fields.radio.forEach(name => { values[name] = (form.querySelector(`input[name="${name}"]:checked`) || {}).value || '' })
+  fields.checkbox.forEach(name => { values[name] = Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(box => box.value) })
+  fields.text.forEach(name => { values[name] = (document.getElementById(name).value || '').trim() })
+  return values
+}
+
+// Starts a further request for an application from who asked for its last one. Only empty answers
+// are filled in. The answers about each API are not, as this request is for different APIs.
 function prefillFrom (form, request) {
   const notice = document.getElementById('production-prefilled')
   if (notice) notice.innerHTML = ''
   if (!request) return
-  const fill = (name, value) => {
-    if (!value) return
-    const field = document.getElementById(name)
-    if (field && !field.value) {
-      field.value = value
-      field.dispatchEvent(new Event('input'))
-    }
-  }
-  const pick = (name, value) => {
-    if (!value || form.querySelector(`input[name="${name}"]:checked`)) return
-    const radio = form.querySelector(`input[name="${name}"][value="${value}"]`)
-    if (radio) radio.checked = true
-  }
-  pick('organisation-type', request.organisationType)
-  fill('organisation', request.organisation)
-  pick('call-volume', request.callVolume)
-  fill('data-request', request.dataRequest)
-  if (!form.querySelector('input[name="data-recipients"]:checked')) {
-    (request.dataRecipients || []).forEach(value => {
-      const box = form.querySelector(`input[name="data-recipients"][value="${value}"]`)
-      if (box) box.checked = true
-    })
-  }
-  fill('data-recipients-explanation', request.dataRecipientsExplanation)
-  pick('data-combined', request.dataCombined)
-  fill('data-combined-description', request.dataCombinedDescription)
-  form.querySelectorAll('input[name="data-recipients"], input[name="data-combined"]').forEach(input => input.dispatchEvent(new Event('change')))
+  const field = document.getElementById('organisation')
+  if (!field.value) field.value = request.organisation || ''
+  const radio = form.querySelector(`input[name="organisation-type"][value="${request.organisationType}"]`)
+  if (radio && !form.querySelector('input[name="organisation-type"]:checked')) radio.checked = true
   if (notice) {
     notice.innerHTML = `
       <div class="govuk-inset-text" id="prefilled-from">
-        We have filled in your answers from request ${request.reference}. Check they are still right for
-        the APIs you are asking for now, and give your go-live date.
+        We have filled in your organisation and team name from request ${escapeHtml(request.reference)}. Check they are still right.
       </div>`
   }
 }
@@ -349,21 +366,8 @@ function renderForm () {
   const fixed = perApi() ? fixedApis(saved) : null
   form.querySelector('.govuk-radios').innerHTML = radiosHtml(choices, saved.application)
 
-  RADIO_FIELDS.forEach(name => {
-    const radio = form.querySelector(`input[name="${name}"][value="${saved[name]}"]`)
-    if (radio) radio.checked = true
-  })
-  ;(saved['data-recipients'] || []).forEach(value => {
-    const box = form.querySelector(`input[name="data-recipients"][value="${value}"]`)
-    if (box) box.checked = true
-  })
-  TEXT_FIELDS.forEach(name => {
-    const field = document.getElementById(name)
-    if (field && saved[name]) {
-      field.value = saved[name]
-      field.dispatchEvent(new Event('input'))
-    }
-  })
+  fillFields(form, REQUEST_FIELDS, saved)
+  fillFields(form, USE_FIELDS, saved)
   showFollowUpsWhenNeeded(form)
 
   if (fixed) {
@@ -392,16 +396,94 @@ function renderForm () {
       values['production-apis'] = fixed.apis.map(api => api.value)
     }
     values.fixedApis = !!fixed
-    RADIO_FIELDS.forEach(name => { values[name] = checked(name) })
-    values['data-recipients'] = Array.from(form.querySelectorAll('input[name="data-recipients"]:checked')).map(box => box.value)
-    TEXT_FIELDS.forEach(name => { values[name] = (document.getElementById(name).value || '').trim() })
+    Object.assign(values, readFields(form, REQUEST_FIELDS))
+    if (!perApi()) Object.assign(values, readFields(form, USE_FIELDS))
 
     const errors = validate(values)
     showErrors(form, errors)
     if (errors.length) return
 
+    // Answers for each API belong to the application they were given for.
+    if (perApi() && answers.get(JOURNEY).application !== values.application) values.apiAnswers = {}
     answers.set(JOURNEY, values)
-    window.location.href = 'check-answers/'
+    window.location.href = nextPage(answers.get(JOURNEY), '')
+  })
+}
+
+function chosenApis (draft) {
+  const application = applications.find(draft.application)
+  return application.apis.filter(api => (draft['production-apis'] || []).includes(api.value))
+}
+
+function apiAnswers (draft, api) {
+  return (draft.apiAnswers || {})[api.value] || null
+}
+
+function isAnswered (draft, api) {
+  const given = apiAnswers(draft, api)
+  return !!given && !validateUse(given).length
+}
+
+// Where the journey goes next: the first API still to answer for, then check answers. So changing
+// one page goes straight back to check answers, and adding an API asks about that one only.
+function nextPage (draft, up) {
+  const unanswered = perApi() ? chosenApis(draft).findIndex(api => !isAnswered(draft, api)) : -1
+  return unanswered === -1 ? `${up}check-answers/` : `${up}api/?api=${unanswered + 1}`
+}
+
+// Phase 2, production requests for each API: the questions about how the data will be used, for one
+// API at a time.
+function renderApi () {
+  const form = document.getElementById('production-api-form')
+  if (!form || !perApi()) return
+  const draft = answers.get(JOURNEY)
+  if (validate(draft).length) {
+    window.location.replace('../')
+    return
+  }
+  const apis = chosenApis(draft)
+  const index = Math.min(Math.max(parseInt(query('api'), 10) || 1, 1), apis.length)
+  const api = apis[index - 1]
+
+  document.title = `${api.text}: request production credentials - HMCTS API Marketplace - GOV.UK`
+  document.getElementById('api-progress').textContent = `Request production credentials: API ${index} of ${apis.length}`
+  document.getElementById('api-name').textContent = api.text
+  document.getElementById('api-intro').hidden = apis.length === 1
+
+  const given = apiAnswers(draft, api)
+  if (given) fillFields(form, USE_FIELDS, given)
+  showFollowUpsWhenNeeded(form)
+  if (!given) offerReuse(form, api, apis.filter(other => other !== api && isAnswered(draft, other)).map(other => ({ api: other, given: apiAnswers(draft, other) })))
+
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    const values = readFields(form, USE_FIELDS)
+    const errors = validateUse(values)
+    showErrors(form, errors)
+    if (errors.length) return
+    answers.set(JOURNEY, { apiAnswers: { ...draft.apiAnswers, [api.value]: values } })
+    window.location.href = nextPage(answers.get(JOURNEY), '../')
+  })
+}
+
+// Fills in the answers already given for another API, except why access is needed: the Data Access
+// Team need a reason for each API. With more than one to copy from, the last one answered in order.
+function offerReuse (form, api, answered) {
+  const container = document.getElementById('api-reuse')
+  if (!answered.length) return
+  const from = answered[answered.length - 1]
+  container.innerHTML = `
+    <button type="button" class="govuk-button govuk-button--secondary" data-module="govuk-button" id="reuse-answers">Use the same answers as ${escapeHtml(from.api.text)}</button>`
+  document.getElementById('reuse-answers').addEventListener('click', () => {
+    const reason = document.getElementById('data-request').value
+    fillFields(form, USE_FIELDS, { ...from.given, 'data-request': reason })
+    form.querySelectorAll('input[name="data-recipients"], input[name="data-combined"]').forEach(input => input.dispatchEvent(new Event('change')))
+    clearErrors(form.parentElement)
+    container.innerHTML = `
+      <div class="govuk-inset-text" id="reused-from" tabindex="-1">
+        We have filled in your answers for ${escapeHtml(from.api.text)}. Check they are right for ${escapeHtml(api.text)}, and tell us why you need access to it.
+      </div>`
+    document.getElementById('reused-from').focus()
   })
 }
 
@@ -412,24 +494,26 @@ function apiListHtml (apis) {
     : `<ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
 }
 
-function summaryRowsHtml (rows, changeHref) {
+function summaryRowsHtml (rows, changeHref, about) {
   return rows.map(row => `
     <div class="govuk-summary-list__row${changeHref && row.change === false ? ' govuk-summary-list__row--no-actions' : ''}">
       <dt class="govuk-summary-list__key">${escapeHtml(row.key)}</dt>
       <dd class="govuk-summary-list__value">${row.html || escapeHtml(row.value)}</dd>
-      ${changeHref && row.change !== false ? `<dd class="govuk-summary-list__actions"><a class="govuk-link" href="${changeHref}">Change<span class="govuk-visually-hidden"> ${escapeHtml(row.key.toLowerCase())}</span></a></dd>` : ''}
+      ${changeHref && row.change !== false ? `<dd class="govuk-summary-list__actions"><a class="govuk-link" href="${changeHref}">Change<span class="govuk-visually-hidden"> ${escapeHtml(row.key.toLowerCase())}${about ? ` for ${escapeHtml(about)}` : ''}</span></a></dd>` : ''}
     </div>`).join('')
 }
 
-// The triage answers as the real service sends them to the backend. The two explanations are left
-// out when empty rather than sent blank.
-function submission (draft) {
+// The answers about using the data, as the real service sends them to the backend. The two
+// explanations are left out when they are empty, or not needed.
+function submission (given) {
   return {
-    organisationType: draft['organisation-type'],
-    dataRecipients: draft['data-recipients'] || [],
-    dataCombined: draft['data-combined'],
-    ...(draft['data-recipients-explanation'] ? { dataRecipientsExplanation: draft['data-recipients-explanation'] } : {}),
-    ...(draft['data-combined-description'] ? { dataCombinedDescription: draft['data-combined-description'] } : {})
+    goLiveDate: goLiveDate(given).toISOString().slice(0, 10),
+    callVolume: given['call-volume'],
+    dataRequest: given['data-request'],
+    dataRecipients: given['data-recipients'] || [],
+    dataCombined: given['data-combined'],
+    ...(given['data-recipients-explanation'] && given['data-recipients'].some(value => value !== OWN_TEAM_ONLY) ? { dataRecipientsExplanation: given['data-recipients-explanation'] } : {}),
+    ...(given['data-combined-description'] && given['data-combined'] !== 'no' ? { dataCombinedDescription: given['data-combined-description'] } : {})
   }
 }
 
@@ -440,23 +524,31 @@ function renderCheckAnswers () {
     window.location.href = '../'
     return
   }
+  const next = nextPage(draft, '../')
+  if (next !== '../check-answers/') {
+    window.location.replace(next)
+    return
+  }
 
   // With requests for each API, only the APIs chosen; otherwise all of the application's.
-  const chosenApis = perApi()
-    ? application.apis.filter(api => (draft['production-apis'] || []).includes(api.value))
-    : application.apis
+  const requested = perApi() ? chosenApis(draft) : application.apis
   const list = document.getElementById('production-answers')
   if (list) {
     list.innerHTML = summaryRowsHtml([
       { key: 'Application', value: application.name, change: !draft.fixedApis },
-      { key: 'APIs', value: 'None', html: chosenApis.length ? apiListHtml(chosenApis) : '', change: !draft.fixedApis },
+      { key: 'APIs', value: 'None', html: requested.length ? apiListHtml(requested) : '', change: !draft.fixedApis },
       { key: 'Organisation', value: label(ORGANISATION_TYPES, draft['organisation-type']) },
       { key: 'Team name (and organisation if external to HMCTS?)', value: draft.organisation },
-      { key: 'Go-live date', value: formatDate(goLiveDate(draft).toISOString()) },
-      { key: 'Expected call volume', value: CALL_VOLUMES[draft['call-volume']] },
-      { key: 'Data request', value: draft['data-request'] },
-      ...triageRows({ ...submission(draft), ...(draft['data-combined'] === 'no' ? { dataCombinedDescription: '' } : {}) })
+      ...(perApi() ? [] : useRows(submission(draft), formatDate))
     ], '../')
+    if (perApi()) {
+      list.insertAdjacentHTML('beforebegin', '<h2 class="govuk-heading-m">About your request</h2>')
+      list.insertAdjacentHTML('afterend', requested.map((api, index) => `
+        <h2 class="govuk-heading-m">${escapeHtml(api.text)}</h2>
+        <dl class="govuk-summary-list" data-api-answers="${escapeHtml(api.value)}">
+          ${summaryRowsHtml(useRows(submission(apiAnswers(draft, api)), formatDate), `../api/?api=${index + 1}`, api.text)}
+        </dl>`).join(''))
+    }
   }
 
   const form = document.querySelector('form')
@@ -465,13 +557,12 @@ function renderCheckAnswers () {
     const request = productionRequests.create({
       applicationId: application.id,
       applicationName: application.name,
-      apis: chosenApis.map(api => api.text),
-      ...(perApi() ? { apiItems: chosenApis.map(api => ({ value: api.value, text: api.text, status: 'SUBMITTED' })) } : {}),
+      apis: requested.map(api => api.text),
+      organisationType: draft['organisation-type'],
       organisation: draft.organisation,
-      goLiveDate: goLiveDate(draft).toISOString().slice(0, 10),
-      callVolume: draft['call-volume'],
-      dataRequest: draft['data-request'],
-      ...submission(draft)
+      ...(perApi()
+        ? { apiItems: requested.map(api => ({ value: api.value, text: api.text, status: 'SUBMITTED', answers: submission(apiAnswers(draft, api)) })) }
+        : submission(draft))
     })
     if (!request) {
       // What the real service shows when the backend refuses a second request for an application.
@@ -501,6 +592,19 @@ function renderConfirmation () {
   if (!request) return
   document.getElementById('confirmation-reference').textContent = request.reference
   document.getElementById('view-request').setAttribute('href', `../view/?reference=${request.reference}`)
+  const emails = document.getElementById('request-emails')
+  if (emails && perApi() && answeredApis(request).length) {
+    const requester = user.current() || DUMMY_USER
+    const reference = encodeURIComponent(request.reference)
+    const adminLink = features.isOn('production-credentials-self-serve')
+      ? `../../../admin/production-requests/detail/?reference=${reference}`
+      : null
+    emails.insertAdjacentHTML('beforeend', [
+      [confirmationEmail(request, requester, `../view/?reference=${reference}`), 'See the email to the requester', 'confirmation-email'],
+      [reviewEmail(request, requester, formatDate, adminLink), 'See the email to the Data Access Team', 'review-email'],
+      [marketplaceEmail(request, requester, formatDate), 'See the email to the API Marketplace team', 'marketplace-email']
+    ].map(([email, summary, id]) => `<div class="govuk-!-margin-bottom-4">${emailDetails(email, summary, id)}</div>`).join(''))
+  }
 }
 
 function renderView () {
@@ -518,7 +622,12 @@ function renderView () {
         <dd class="govuk-summary-list__value">${statusTag(api.status)}</dd>
       </div>`).join('')
   }
-  document.getElementById('request-answers').innerHTML = summaryRowsHtml(answerRows(request, formatDate))
+  const answersList = document.getElementById('request-answers')
+  answersList.innerHTML = summaryRowsHtml(answerRows(request, formatDate))
+  // Answers given for each API stay grouped by API, even if the feature is switched off later.
+  answersList.insertAdjacentHTML('afterend', answeredApis(request).map(api => `
+    <h3 class="govuk-heading-s">${escapeHtml(api.text)}</h3>
+    <dl class="govuk-summary-list" data-api-answers="${escapeHtml(api.value)}">${summaryRowsHtml(useRows(api.answers, formatDate))}</dl>`).join(''))
 }
 
 // My requests on the account page, which the real service renders from the backend.
@@ -561,6 +670,7 @@ function linkGoingLive () {
 
 const current = page()
 if (current === '') renderForm()
+if (current === 'api') renderApi()
 if (current === 'check-answers') renderCheckAnswers()
 if (current === 'confirmation') renderConfirmation()
 if (current === 'view') renderView()
