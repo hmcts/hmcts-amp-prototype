@@ -115,6 +115,7 @@ const scripts = await Promise.all((await readdir(scriptsDir)).sort().map(async n
 const assetVersion = createHash('sha256')
   .update(css.css)
   .update(JSON.stringify(features))
+  .update(JSON.stringify(apiItems.map(api => [api.value, api.classification])))
   .update(await readFile(join(root, 'src/data/admin-seed.json')))
   .update(await readFile(join(govuk, 'govuk/govuk-frontend.min.js')))
   .update(scripts.map(file => file.name + file.source).join('\n'))
@@ -162,6 +163,8 @@ for (const file of scripts) {
 }
 // The feature list as a module, so features.js has it before any page script runs.
 await writeFile(join(out, 'assets/feature-list.js'), `export default ${JSON.stringify(features, null, 2)}\n`)
+// Each API's data classification (Phase 2, made-up examples), for the email to the Data Access Team.
+await writeFile(join(out, 'assets/api-classifications.js'), `export default ${JSON.stringify(Object.fromEntries(apiItems.map(api => [api.value, api.classification])), null, 2)}\n`)
 // Made-up users, applications and requests for the admin pages, fetched by admin.js.
 await cp(join(root, 'src/data/admin-seed.json'), join(out, 'assets/admin-seed.json'))
 // main.js imports this as a sibling module, so it ships from the package rather than source control.

@@ -1,14 +1,14 @@
-import { initAll } from './govuk-frontend.min.js?v=46bd032ede'
+import { initAll } from './govuk-frontend.min.js?v=0ffc77980a'
 // First, so a ?features= link is applied before any page script checks a feature.
-import './features.js?v=46bd032ede'
-import { user } from './store.js?v=46bd032ede'
-import './applications.js?v=46bd032ede'
-import './production-credentials.js?v=46bd032ede'
-import './production-access.js?v=46bd032ede'
+import './features.js?v=0ffc77980a'
+import { user } from './store.js?v=0ffc77980a'
+import './applications.js?v=0ffc77980a'
+import './production-credentials.js?v=0ffc77980a'
+import './production-access.js?v=0ffc77980a'
 // After the page scripts have filled the application page, and before initAll starts the tabs.
-import './application-layout.js?v=46bd032ede'
-import './admin.js?v=46bd032ede'
-import './prototype-settings.js?v=46bd032ede'
+import './application-layout.js?v=0ffc77980a'
+import './admin.js?v=0ffc77980a'
+import './prototype-settings.js?v=0ffc77980a'
 
 initAll()
 

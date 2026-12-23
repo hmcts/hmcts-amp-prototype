@@ -1,6 +1,6 @@
-import { features } from './features.js?v=46bd032ede'
-import { applications, productionRequests, user } from './store.js?v=46bd032ede'
-import { OWN_TEAM_ONLY } from './triage.js?v=46bd032ede'
+import { features } from './features.js?v=0ffc77980a'
+import { applications, productionRequests, user } from './store.js?v=0ffc77980a'
+import { OWN_TEAM_ONLY } from './triage.js?v=0ffc77980a'
 
 // Not in the real service: an application part-way through going live, to show production
 // requests for each API without filling in the forms first. Added once; after that the button
@@ -11,6 +11,10 @@ const EXAMPLE_APIS = [
   { value: 'hearing-results', text: 'Hearing Results' },
   { value: 'defendant-details', text: 'Defendant Details' }
 ]
+
+function exampleAnswers (goLiveDate, dataRequest) {
+  return { goLiveDate, callVolume: 'low', dataRequest, dataRecipients: [OWN_TEAM_ONLY], dataCombined: 'no' }
+}
 
 function addExample () {
   if (!user.current()) user.signIn()
@@ -29,16 +33,11 @@ function addExample () {
       applicationName: EXAMPLE_NAME,
       apis: ['Court Schedule', 'Hearing Results'],
       apiItems: [
-        { value: 'court-schedule', text: 'Court Schedule', status: 'APPROVED' },
-        { value: 'hearing-results', text: 'Hearing Results', status: 'SUBMITTED' }
+        { value: 'court-schedule', text: 'Court Schedule', status: 'APPROVED', answers: exampleAnswers(goLive, 'Hearing dates, so we can tell victims and witnesses when and where their hearing is.') },
+        { value: 'hearing-results', text: 'Hearing Results', status: 'SUBMITTED', answers: exampleAnswers(goLive, 'Hearing results, so we can tell victims and witnesses what happened in their case.') }
       ],
       organisation: 'Example Witness Care Unit',
-      goLiveDate: goLive,
-      callVolume: 'low',
-      dataRequest: 'Hearing dates and results so we can tell victims and witnesses when their hearing is and what happened.',
       organisationType: 'other-government',
-      dataRecipients: [OWN_TEAM_ONLY],
-      dataCombined: 'no',
       submittedAt: daysAgo(12),
       // How the Court Schedule approval was recorded, for getting production credentials yourself.
       decisions: [{ status: 'APPROVED', apis: ['Court Schedule'], note: '', decidedAt: daysAgo(3), decidedBy: { name: 'Alex Morgan', email: 'alex.morgan@example.com' } }]

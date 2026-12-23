@@ -64,18 +64,26 @@ export function triageRows (request) {
   return rows
 }
 
+/** The answers about how the data will be used, as summary rows, from a request or from one of its APIs. */
+export function useRows (answers, formatDate) {
+  return [
+    { key: 'Go-live date', value: formatDate(answers.goLiveDate) },
+    { key: 'Expected call volume', value: CALL_VOLUMES[answers.callVolume] || answers.callVolume },
+    { key: 'Data request', value: answers.dataRequest },
+    ...triageRows(answers)
+  ]
+}
+
 /**
  * A request's answers as summary rows, in the order they were asked. The requester's request page
- * and the admin request page both show them, so the two pages read the same.
+ * and the admin request page both show them, so the two pages read the same. A request that
+ * answered for each API (Phase 2) has no answers of its own about using the data.
  */
 export function answerRows (request, formatDate) {
   return [
     { key: 'Application', value: request.applicationName },
     ...(request.organisationType ? [{ key: 'Organisation', value: label(ORGANISATION_TYPES, request.organisationType) }] : []),
     { key: 'Team name (and organisation if external to HMCTS?)', value: request.organisation },
-    { key: 'Go-live date', value: formatDate(request.goLiveDate) },
-    { key: 'Expected call volume', value: CALL_VOLUMES[request.callVolume] || request.callVolume },
-    { key: 'Data request', value: request.dataRequest },
-    ...triageRows(request)
+    ...(request.goLiveDate ? useRows(request, formatDate) : [])
   ]
 }

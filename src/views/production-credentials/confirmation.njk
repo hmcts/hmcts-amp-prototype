@@ -33,6 +33,13 @@
       <a class="govuk-link" href="/account/production-credentials/view/" id="view-request">View your request</a> or
       see all of them in <a class="govuk-link" href="/account#tab-requests">My requests</a>.
     </p>
+
+    {# Phase 2, production requests for each API. For the prototype only: the real page does not show
+       the emails. production-credentials.js fills them in. #}
+    <div data-feature="production-request-per-api" id="request-emails" hidden>
+      <h2 class="govuk-heading-m">Emails sent</h2>
+      <p class="govuk-body">Shown in this prototype only.</p>
+    </div>
   </div>
 </div>
 {% endblock %}
