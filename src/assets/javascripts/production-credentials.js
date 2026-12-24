@@ -1,7 +1,7 @@
 import { applications, answers, productionRequests, user, DUMMY_USER } from './store.js'
 import { features } from './features.js'
 import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_TEAM_ONLY, answerRows, label, useRows } from './triage.js'
-import { FEATURE, answeredApis, coverage, latestRequest, requestApis, shownApis, statusSummary, statusTag, uncovered } from './request-apis.js'
+import { FEATURE, answeredApis, coverage, latestRequest, requestApis, shownApis, statusTag, uncovered } from './request-apis.js'
 import { confirmationEmail, marketplaceEmail, reviewEmail } from './request-emails.js'
 import { emailDetails } from './inactive-applications.js'
 
@@ -487,11 +487,11 @@ function offerReuse (form, api, answered) {
   })
 }
 
-// APIs one to a line. A single API needs no bullet.
+// APIs one to a line. A single API needs no list.
 function apiListHtml (apis) {
   return apis.length === 1
     ? escapeHtml(apis[0].text)
-    : `<ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
+    : `<ul class="govuk-list govuk-!-margin-bottom-0">${apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
 }
 
 function summaryRowsHtml (rows, changeHref, about) {
@@ -612,11 +612,14 @@ function renderView () {
   if (!request) return
   document.title = `Production credentials request ${request.reference} - HMCTS API Marketplace - GOV.UK`
   document.getElementById('request-reference').textContent = request.reference
-  document.getElementById('request-status').textContent = perApi() ? statusSummary(request) : (STATUS_TEXT[request.status] || request.status)
+  document.getElementById('request-status').textContent = STATUS_TEXT[request.status] || request.status
   document.getElementById('request-submitted').textContent = formatDate(request.submittedAt)
   const apiList = document.getElementById('request-apis')
   if (apiList && perApi()) {
-    apiList.innerHTML = shownApis(request, applications.find(request.applicationId)).map(api => `
+    const apis = shownApis(request, applications.find(request.applicationId))
+    // Each API has its own status, so the request needs one only when it has no APIs to list.
+    document.getElementById('request-status-line').hidden = apis.length > 0
+    apiList.innerHTML = apis.map(api => `
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">${escapeHtml(api.text)}</dt>
         <dd class="govuk-summary-list__value">${statusTag(api.status)}</dd>
@@ -628,6 +631,15 @@ function renderView () {
   answersList.insertAdjacentHTML('afterend', answeredApis(request).map(api => `
     <h3 class="govuk-heading-s">${escapeHtml(api.text)}</h3>
     <dl class="govuk-summary-list" data-api-answers="${escapeHtml(api.value)}">${summaryRowsHtml(useRows(api.answers, formatDate))}</dl>`).join(''))
+}
+
+// The Status column in My requests. With requests for each API, it lists the request's APIs with
+// each one's status, like the request's own page.
+function myRequestStatus (request) {
+  const apis = perApi() ? shownApis(request, applications.find(request.applicationId)) : []
+  if (!apis.length) return escapeHtml(STATUS_TEXT[request.status] || request.status)
+  return `<ul class="govuk-list govuk-list--spaced govuk-!-margin-bottom-0">${apis.map(api =>
+    `<li>${escapeHtml(api.text)}<br>${statusTag(api.status)}</li>`).join('')}</ul>`
 }
 
 // My requests on the account page, which the real service renders from the backend.
@@ -642,7 +654,7 @@ function renderMyRequests () {
       <td class="govuk-table__cell"><a class="govuk-link apim-reference" href="production-credentials/view/?reference=${request.reference}">${request.reference}</a></td>
       <td class="govuk-table__cell">Production credentials</td>
       <td class="govuk-table__cell">${formatDate(request.submittedAt)}</td>
-      <td class="govuk-table__cell">${escapeHtml(perApi() ? statusSummary(request) : (STATUS_TEXT[request.status] || request.status))}</td>
+      <td class="govuk-table__cell">${myRequestStatus(request)}</td>
     </tr>`).join('')
 
   empty.insertAdjacentHTML('afterend', `

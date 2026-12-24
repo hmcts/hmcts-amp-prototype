@@ -16,9 +16,10 @@
     <span class="govuk-caption-l">Production credentials request</span>
     <h1 class="govuk-heading-xl" id="request-reference">{{ request.reference }}</h1>
 
+    {# Phase 2, production requests for each API: hidden when the APIs are listed below, each with its own status. #}
     <p class="govuk-body">
-      Status: {{ govukTag({ text: status, classes: "govuk-tag--blue apim-tag--nowrap", attributes: { id: "request-status" } }) }}
-      <br>Submitted <span id="request-submitted">{{ request.submittedAt | date }}</span>
+      <span id="request-status-line">Status: {{ govukTag({ text: status, classes: "govuk-tag--blue apim-tag--nowrap", attributes: { id: "request-status" } }) }}
+      <br></span>Submitted <span id="request-submitted">{{ request.submittedAt | date }}</span>
     </p>
 
     {# Phase 2, getting production credentials yourself: the decision, and the way to the credentials. #}

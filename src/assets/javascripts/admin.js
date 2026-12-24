@@ -306,7 +306,7 @@ function renderRequest (data) {
 
   setHeading(found.reference, `Production credentials request ${found.reference}`)
   const perApi = features.isOn(FEATURE) && Array.isArray(found.apiItems)
-  document.getElementById('request-status').textContent = perApi ? statusSummary(found) : (STATUS_TEXT[found.status] || found.status)
+  document.getElementById('request-status').textContent = STATUS_TEXT[found.status] || found.status
   document.getElementById('admin-request-submitted').textContent = formatDate(found.submittedAt)
 
   const owner = data.user(found.ownerId)
@@ -334,7 +334,10 @@ function renderRequest (data) {
   // The same as the requester's page, from the same rows; here the application links to its admin page.
   const apis = document.getElementById('admin-request-apis')
   if (apis && features.isOn(FEATURE)) {
-    apis.innerHTML = summaryRows(shownApis(found, application).map(api => [api.text, apiStatusTag(api.status)]))
+    const shown = shownApis(found, application)
+    // Each API has its own status, so the request needs one only when it has no APIs to list.
+    document.getElementById('request-status-line').hidden = shown.length > 0
+    apis.innerHTML = summaryRows(shown.map(api => [api.text, apiStatusTag(api.status)]))
   }
   // Their answers: the rest of what they gave, as on their own request page.
   const theirAnswers = document.getElementById('request-answers')
