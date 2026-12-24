@@ -1,10 +1,10 @@
-import { CharacterCount } from './govuk-frontend.min.js?v=0ffc77980a'
-import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js?v=0ffc77980a'
-import { features } from './features.js?v=0ffc77980a'
-import { answerRows, useRows } from './triage.js?v=0ffc77980a'
-import { FEATURE, answeredApis, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=0ffc77980a'
-import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=0ffc77980a'
-import * as inactive from './inactive-applications.js?v=0ffc77980a'
+import { CharacterCount } from './govuk-frontend.min.js?v=015f8ccae9'
+import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js?v=015f8ccae9'
+import { features } from './features.js?v=015f8ccae9'
+import { answerRows, useRows } from './triage.js?v=015f8ccae9'
+import { FEATURE, answeredApis, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js?v=015f8ccae9'
+import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js?v=015f8ccae9'
+import * as inactive from './inactive-applications.js?v=015f8ccae9'
 
 // The admin pages, as the real service's AdminController renders them for the amp_admin app role:
 // read-only lists of every user, application and production credentials request. The real service
@@ -306,7 +306,7 @@ function renderRequest (data) {
 
   setHeading(found.reference, `Production credentials request ${found.reference}`)
   const perApi = features.isOn(FEATURE) && Array.isArray(found.apiItems)
-  document.getElementById('request-status').textContent = perApi ? statusSummary(found) : (STATUS_TEXT[found.status] || found.status)
+  document.getElementById('request-status').textContent = STATUS_TEXT[found.status] || found.status
   document.getElementById('admin-request-submitted').textContent = formatDate(found.submittedAt)
 
   const owner = data.user(found.ownerId)
@@ -334,7 +334,10 @@ function renderRequest (data) {
   // The same as the requester's page, from the same rows; here the application links to its admin page.
   const apis = document.getElementById('admin-request-apis')
   if (apis && features.isOn(FEATURE)) {
-    apis.innerHTML = summaryRows(shownApis(found, application).map(api => [api.text, apiStatusTag(api.status)]))
+    const shown = shownApis(found, application)
+    // Each API has its own status, so the request needs one only when it has no APIs to list.
+    document.getElementById('request-status-line').hidden = shown.length > 0
+    apis.innerHTML = summaryRows(shown.map(api => [api.text, apiStatusTag(api.status)]))
   }
   // Their answers: the rest of what they gave, as on their own request page.
   const theirAnswers = document.getElementById('request-answers')

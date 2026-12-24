@@ -21,9 +21,10 @@
       <span class="govuk-caption-l">Production credentials request</span>
       <h1 class="govuk-heading-xl" id="admin-heading"></h1>
 
+      {# Phase 2, production requests for each API: hidden when the APIs are listed below, each with its own status. #}
       <p class="govuk-body">
-        Status: <strong class="govuk-tag govuk-tag--blue apim-tag--nowrap" id="request-status"></strong>
-        <br>Submitted <span id="admin-request-submitted"></span>
+        <span id="request-status-line">Status: <strong class="govuk-tag govuk-tag--blue apim-tag--nowrap" id="request-status"></strong>
+        <br></span>Submitted <span id="admin-request-submitted"></span>
       </p>
 
       <h2 class="govuk-heading-m">Who asked</h2>
