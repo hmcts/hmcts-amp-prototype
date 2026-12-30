@@ -54,6 +54,18 @@ export function shownApis (request, application) {
   return application.apis.map(api => ({ value: api.value, text: api.text, status: request.status }))
 }
 
+// APIs one under another, each with its status.
+export function apiStatusList (apis) {
+  return `<ul class="govuk-list govuk-list--spaced govuk-!-margin-bottom-0">${apis.map(api =>
+    `<li>${escapeHtml(api.text)}<br>${statusTag(api.status)}</li>`).join('')}</ul>`
+}
+
+// Whether a request has a status: any of its APIs has it, or the request does when it names none.
+export function hasStatus (request, status) {
+  const apis = requestApis(request)
+  return apis.length ? apis.some(api => api.status === status) : request.status === status
+}
+
 // One line for a request's status: the shared status when every API has the same one, otherwise
 // how many APIs have each, for example "1 approved, 1 submitted".
 export function statusSummary (request) {

@@ -1,5 +1,5 @@
-import { features } from './features.js?v=015f8ccae9'
-import { applications } from './store.js?v=015f8ccae9'
+import { features } from './features.js?v=3244acd46d'
+import { applications } from './store.js?v=3244acd46d'
 
 // Phase 2 candidate, 'inactive-applications': an application that makes no successful API call
 // for 90 days is warned, by email and on its pages, and deleted 30 days later unless it is used

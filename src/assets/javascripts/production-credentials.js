@@ -1,7 +1,7 @@
 import { applications, answers, productionRequests, user, DUMMY_USER } from './store.js'
 import { features } from './features.js'
 import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_TEAM_ONLY, answerRows, label, useRows } from './triage.js'
-import { FEATURE, answeredApis, coverage, latestRequest, requestApis, shownApis, statusTag, uncovered } from './request-apis.js'
+import { FEATURE, answeredApis, apiStatusList, coverage, latestRequest, requestApis, shownApis, statusTag, uncovered } from './request-apis.js'
 import { confirmationEmail, marketplaceEmail, reviewEmail } from './request-emails.js'
 import { emailDetails } from './inactive-applications.js'
 
@@ -638,8 +638,7 @@ function renderView () {
 function myRequestStatus (request) {
   const apis = perApi() ? shownApis(request, applications.find(request.applicationId)) : []
   if (!apis.length) return escapeHtml(STATUS_TEXT[request.status] || request.status)
-  return `<ul class="govuk-list govuk-list--spaced govuk-!-margin-bottom-0">${apis.map(api =>
-    `<li>${escapeHtml(api.text)}<br>${statusTag(api.status)}</li>`).join('')}</ul>`
+  return apiStatusList(apis)
 }
 
 // My requests on the account page, which the real service renders from the backend.
