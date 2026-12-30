@@ -2,7 +2,7 @@ import { CharacterCount } from './govuk-frontend.min.js'
 import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js'
 import { features } from './features.js'
 import { answerRows, useRows } from './triage.js'
-import { FEATURE, answeredApis, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js'
+import { FEATURE, answeredApis, apiStatusList, hasStatus, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js'
 import { FEATURE as SELF_SERVE, decisionEmail } from './production-access.js'
 import * as inactive from './inactive-applications.js'
 
@@ -251,13 +251,21 @@ function renderApplication (data) {
     ? `<ul class="govuk-list govuk-list--bullet" id="application-apis">${found.apis.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')}</ul>`
     : '<p class="govuk-body">This application does not use any APIs yet.</p>'
 
-  const request = data.requests.find(r => r.applicationId === found.id)
-  document.getElementById('admin-application-request').innerHTML = request
-    ? `<dl class="govuk-summary-list" id="application-production-request">${summaryRows([
-      ['Reference', link(`../../production-requests/detail/?reference=${request.reference}`, request.reference, 'apim-reference')],
-      ['Status', statusTag(request.status)],
-      ['Submitted', formatDate(request.submittedAt)]
-    ])}</dl>`
+  // Phase 2, production requests for each API: an application can have several requests, and each
+  // API in one has its own status. The real service has one request, with one status.
+  const perApi = features.isOn(FEATURE)
+  const all = data.requests.filter(r => r.applicationId === found.id)
+  const requests = perApi ? all : all.slice(0, 1)
+  if (requests.length > 1) document.getElementById('production-credentials-request').textContent = 'Production credentials requests'
+  document.getElementById('admin-application-request').innerHTML = requests.length
+    ? requests.map((request, i) => {
+      const apis = perApi ? shownApis(request, found) : []
+      return `<dl class="govuk-summary-list" id="application-production-request${i ? '-' + (i + 1) : ''}">${summaryRows([
+        ['Reference', link(`../../production-requests/detail/?reference=${request.reference}`, request.reference, 'apim-reference')],
+        ['Status', apis.length ? apiStatusList(apis) : statusTag(request.status)],
+        ['Submitted', formatDate(request.submittedAt)]
+      ])}</dl>`
+    }).join('')
     : '<p class="govuk-body">Production credentials have not been requested for this application.</p>'
 }
 
@@ -279,7 +287,7 @@ function renderRequests (data) {
   const status = query('status') || ''
   document.getElementById('status').value = status
   const matching = data.requests
-    .filter(r => !status || r.status === status)
+    .filter(r => !status || (features.isOn(FEATURE) ? hasStatus(r, status) : r.status === status))
     .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
 
   document.getElementById('requests-count').textContent = `${plural(matching.length, 'request', 'requests')}.`
