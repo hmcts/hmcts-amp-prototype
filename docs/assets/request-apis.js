@@ -1,4 +1,4 @@
-import { productionRequests } from './store.js?v=3244acd46d'
+import { productionRequests } from './store.js?v=111c1e29b5'
 
 // Phase 2: production requests for each API (feature 'production-request-per-api'). Not in the
 // real service, where a request belongs to a whole application and records no APIs. Here a
@@ -29,8 +29,8 @@ function escapeHtml (value) {
   return div.innerHTML
 }
 
-export function statusTag (status, id) {
-  return `<strong class="govuk-tag ${TAG_CLASS[status] || 'govuk-tag--grey'}"${id ? ` id="${id}"` : ''}>${escapeHtml(STATUS_TEXT[status] || status)}</strong>`
+export function statusTag (status, id, classes = '') {
+  return `<strong class="govuk-tag ${TAG_CLASS[status] || 'govuk-tag--grey'}${classes ? ` ${classes}` : ''}"${id ? ` id="${id}"` : ''}>${escapeHtml(STATUS_TEXT[status] || status)}</strong>`
 }
 
 // The APIs a request asks for. A request made before this feature names its APIs only, and they

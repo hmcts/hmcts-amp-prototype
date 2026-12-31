@@ -4,6 +4,7 @@ import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_T
 import { FEATURE, answeredApis, apiStatusList, coverage, latestRequest, requestApis, shownApis, statusTag, uncovered } from './request-apis.js'
 import { confirmationEmail, marketplaceEmail, reviewEmail } from './request-emails.js'
 import { emailDetails } from './inactive-applications.js'
+import { apiDecisionHtml } from './production-access.js'
 
 // Stands in for ProductionCredentialsController in web-api-marketplace: the same questions,
 // checks and messages, with the session and the backend replaced by browser storage.
@@ -622,7 +623,7 @@ function renderView () {
     apiList.innerHTML = apis.map(api => `
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">${escapeHtml(api.text)}</dt>
-        <dd class="govuk-summary-list__value">${statusTag(api.status)}</dd>
+        <dd class="govuk-summary-list__value">${statusTag(api.status, null, 'apim-tag--nowrap')}${apiDecisionHtml(request, api)}</dd>
       </div>`).join('')
   }
   const answersList = document.getElementById('request-answers')

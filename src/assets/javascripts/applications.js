@@ -621,7 +621,7 @@ function renderProductionApis (application) {
     let name = escapeHtml(api.text)
     if (ready.some(item => item.value === api.value)) {
       status = statusTag('APPROVED')
-      action = link(`../production/?id=${application.id}`, 'Get credentials', api)
+      action = link(`../production/?id=${application.id}`, keys.length ? 'Create subscription key' : 'Get credentials', api)
     } else if (entry.request) {
       status = statusTag(entry.status)
       action = viewRequest(entry)

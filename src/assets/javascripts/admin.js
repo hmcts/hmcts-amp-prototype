@@ -1,5 +1,5 @@
 import { CharacterCount } from './govuk-frontend.min.js'
-import { user, applications, productionRequests, productionCredentials, DUMMY_USER } from './store.js'
+import { user, applications, productionRequests, DUMMY_USER } from './store.js'
 import { features } from './features.js'
 import { answerRows, useRows } from './triage.js'
 import { FEATURE, answeredApis, apiStatusList, hasStatus, requestApis, shownApis, statusSummary, statusTag as apiStatusTag } from './request-apis.js'
@@ -682,9 +682,9 @@ function renderDecide (data) {
   document.title = `${heading} - HMCTS API Marketplace - GOV.UK`
 
   const application = applications.find(found.applicationId)
-  const added = !!(application && application.production)
+  const hasCredentials = !!(application && application.production)
   const options = DECISIONS
-    .map(d => (d.value === 'APPROVED' && added ? { ...d, hint: 'It is added to their production credentials straight away. Their client ID and secret stay the same.' } : d))
+    .map(d => (d.value === 'APPROVED' && hasCredentials ? { ...d, hint: 'They sign in and create a production subscription key for it. Their client ID and secret stay the same.' } : d))
     .concat({ value: NOT_DECIDED, text: 'Not decided yet', hint: 'It stays as it is and is not in the emails this time.' })
   const radios = options.map((d, i) => `
     ${d.value === NOT_DECIDED ? '<div class="govuk-radios__divider">or</div>' : ''}
@@ -739,15 +739,14 @@ function renderDecide (data) {
 }
 
 // The decisions made, grouped as the emails go: one for each decision, listing its APIs. Once an
-// application has production credentials, APIs approved later are added to them straight away, as
-// the client ID and secret stay the same, so the Approved email says so instead of asking the
-// requester to get credentials.
+// application has production credentials, an API approved later needs only its own subscription key,
+// which the requester creates, so the Approved email says that instead.
 function roundOf (draft, found) {
   const application = applications.find(found.applicationId)
-  const added = !!(application && application.production)
+  const hasCredentials = !!(application && application.production)
   return ROUND_ORDER.map(status => {
     const apis = draft.apis.filter(api => draft.choices[api].status === status)
-    return { status, apis, messages: apis.map(api => ({ api, note: draft.choices[api].note })), ...(status === 'APPROVED' && added ? { addedToCredentials: true } : {}) }
+    return { status, apis, messages: apis.map(api => ({ api, note: draft.choices[api].note })), ...(status === 'APPROVED' && hasCredentials ? { hasCredentials: true } : {}) }
   }).filter(group => group.apis.length)
 }
 
@@ -827,12 +826,6 @@ function renderCheckDecisions (data) {
     const statuses = new Set(items.map(api => api.status))
     if (statuses.size === 1) changes.status = items[0].status
     productionRequests.update(found.reference, changes)
-    // In the real service the backend would grant the API's role and make its subscription key.
-    const approved = round.find(group => group.addedToCredentials)
-    if (approved) {
-      const application = applications.find(found.applicationId)
-      productionCredentials.generate(application.id, application.apis.filter(api => approved.apis.includes(api.text)))
-    }
     clearDraft()
     try {
       window.sessionStorage.setItem(DECISION_KEY, JSON.stringify({ reference: found.reference, round }))
