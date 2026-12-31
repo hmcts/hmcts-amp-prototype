@@ -33,12 +33,20 @@ A static build of the HMCTS API Marketplace front end, ported from `web-api-mark
 are the real service's Nunjucks templates; everything the real service gets from a backend is faked
 in the browser instead.
 
+### Start it locally
+
+You need Node.js and Python 3. From the root of the repo:
+
 ```bash
 npm install
-npm run build     # renders src/views into docs/
+npm run build
+python3 -m http.server 3100 --directory docs
 ```
 
-Then serve `docs/` — for example `python3 -m http.server 3100 --directory docs`.
+Then open <http://localhost:3100>. Press Ctrl+C to stop the server.
+
+`npm run build` renders `src/views` into `docs/`. After changing anything in `src/`, run it again and
+refresh the page.
 
 **What is faked.** There is no server and no network call. Sign-in puts a fixed example user
 (John Doe) in `localStorage` rather than going to Microsoft Entra — the same user the real service
