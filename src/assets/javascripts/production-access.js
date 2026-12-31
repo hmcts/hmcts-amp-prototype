@@ -271,16 +271,29 @@ function maskedSecret (production) {
   return `${production.secretHint || production.clientId.replace(/-/g, '').slice(-3)}****`
 }
 
+// The requests whose approved APIs are waiting for production credentials or a subscription key.
+// With requests for each API, an application can have more than one.
+function readyRequests (application) {
+  const ready = readyApis(application).map(api => api.value)
+  if (!ready.length) return []
+  if (!features.isOn(PER_API)) return [productionRequests.forApplication(application.id)]
+  return [...new Map(coverage(application)
+    .filter(entry => entry.request && ready.includes(entry.api.value))
+    .map(entry => [entry.request.reference, entry.request])).values()]
+}
+
 // Your account: say when credentials are waiting, so someone who signs in from the email sees it.
+// Each request is named by its reference and, as in My requests, links to its own page, which has
+// the button to get them.
 function renderAccountNotice () {
   const heading = document.querySelector('h1')
   if (!document.getElementById('tab-requests') || !heading || !user.current()) return
-  const waiting = applications.all().filter(application => readyApis(application).length)
+  const waiting = applications.all().flatMap(readyRequests)
   if (!waiting.length) return
   heading.insertAdjacentHTML('beforebegin', banner('Production credentials ready', `
     <p class="govuk-notification-banner__heading">Production access has been approved. You can now get production credentials or subscription keys for:</p>
-    <ul class="govuk-list">${waiting.map(application =>
-      `<li><a class="govuk-notification-banner__link" href="applications/production/?id=${application.id}">${escapeHtml(application.name)}</a></li>`).join('')}</ul>`))
+    <ul class="govuk-list">${waiting.map(request =>
+      `<li><a class="govuk-notification-banner__link" href="production-credentials/view/?reference=${encodeURIComponent(request.reference)}">${escapeHtml(request.reference)}</a></li>`).join('')}</ul>`))
 }
 
 function page () {
