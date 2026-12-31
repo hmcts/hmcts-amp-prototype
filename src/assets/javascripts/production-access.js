@@ -1,6 +1,6 @@
 import { applications, productionRequests, productionCredentials, user } from './store.js'
 import { features } from './features.js'
-import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis } from './request-apis.js'
+import { FEATURE as PER_API, TAG_CLASS, coverage, requestApis, shownApis, statusTag } from './request-apis.js'
 
 // Phase 2: getting production credentials yourself (feature 'production-credentials-self-serve').
 // Not in the real service, where nothing moves a request on from Submitted and production
@@ -113,13 +113,14 @@ function message (decision, paragraph) {
   return decision.note ? paragraph('Message from the Data Access Team:') + paragraph(escapeHtml(decision.note)) : ''
 }
 
-// For APIs approved once the application already has production credentials: they are added
-// straight away, so there is nothing for the requester to get.
-const addedToCredentials = apis => `${list(apis)} ${apis.length === 1 ? 'has' : 'have'} been added to your production credentials. Your client ID and secret are unchanged. Sign in to the HMCTS API Marketplace to see the production subscription ${apis.length === 1 ? 'key' : 'keys'} on the application page.`
+// For APIs approved once the application already has production credentials: the requester
+// creates a subscription key for each, and the client ID and secret stay the same.
+const keyWord = apis => (apis.length === 1 ? 'key' : 'keys')
+const createKeys = apis => `Sign in to the HMCTS API Marketplace to create your production subscription ${keyWord(apis)} for ${list(apis)}. We do not send keys by email. Your production client ID and secret stay the same.`
 
 export function decisionEmail (request, decision, link) {
   const template = DECISION_TEMPLATES[decision.status]
-  const next = decision.addedToCredentials ? addedToCredentials(decision.apis || []) : template.next
+  const next = decision.hasCredentials ? createKeys(decision.apis || []) : template.next
   const paragraph = text => `<p class="govuk-body">${text}</p>`
   const apis = decision.apis && decision.apis.length ? `<br>APIs: ${list(decision.apis)}` : ''
   return {
@@ -135,14 +136,47 @@ export function decisionEmail (request, decision, link) {
   }
 }
 
-function banner (title, html, success) {
+function banner (title, html, success, id = 'production-banner') {
   return `
-    <div class="govuk-notification-banner${success ? ' govuk-notification-banner--success' : ''}" role="${success ? 'alert' : 'region'}" aria-labelledby="production-banner-title" data-module="govuk-notification-banner" id="production-banner">
+    <div class="govuk-notification-banner${success ? ' govuk-notification-banner--success' : ''}" role="${success ? 'alert' : 'region'}" aria-labelledby="${id}-title" data-module="govuk-notification-banner" id="${id}">
       <div class="govuk-notification-banner__header">
-        <h2 class="govuk-notification-banner__title" id="production-banner-title">${escapeHtml(title)}</h2>
+        <h2 class="govuk-notification-banner__title" id="${id}-title">${escapeHtml(title)}</h2>
       </div>
       <div class="govuk-notification-banner__content">${html}</div>
     </div>`
+}
+
+// The decisions on one API in a request, newest first. A decision that names no APIs was on the
+// whole request, so it counts for each of them.
+function apiDecisions (request, name) {
+  return (request.decisions || [])
+    .filter(decision => !(decision.apis || []).length || decision.apis.includes(name))
+    .reverse()
+}
+
+function decisionMessage (note) {
+  return `<p class="govuk-body govuk-!-margin-bottom-0"><strong>Message from the Data Access Team</strong><br>${escapeHtml(note).replace(/\n/g, '<br>')}</p>`
+}
+
+// Request page, with requests for each API: when the decision on an API was made and the message
+// that came with it, shown under its status. Any earlier decisions, such as More information
+// needed before it was approved, are under a link.
+export function apiDecisionHtml (request, api) {
+  const [latest, ...earlier] = apiDecisions(request, api.text)
+  if (!on() || !latest) return ''
+  return `
+    <p class="govuk-body govuk-!-margin-top-2 govuk-!-margin-bottom-2">Decision made on ${formatDate(latest.decidedAt)}</p>
+    ${latest.note ? decisionMessage(latest.note) : ''}
+    ${earlier.length ? `
+    <details class="govuk-details govuk-!-margin-top-3 govuk-!-margin-bottom-0">
+      <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Earlier decisions<span class="govuk-visually-hidden"> on ${escapeHtml(api.text)}</span></span></summary>
+      <div class="govuk-details__text">${earlier.map((decision, i) => `
+        <div${i ? ' class="govuk-!-margin-top-4"' : ''}>
+          <p class="govuk-body govuk-!-margin-bottom-2">${statusTag(decision.status, null, 'apim-tag--nowrap')}<br>Decision made on ${formatDate(decision.decidedAt)}</p>
+          ${decision.note ? decisionMessage(decision.note) : ''}
+        </div>`).join('')}
+      </div>
+    </details>` : ''}`
 }
 
 // Request page: what was decided, and the way to the credentials once approved.
@@ -172,20 +206,29 @@ function renderRequestOutcome () {
     const doneHere = done.filter(api => !fromThis.length || fromThis.includes(api.text))
     if (readyHere.length) {
       parts.push(banner('Production access approved', `
-        <p class="govuk-notification-banner__heading">You can now get production credentials for ${escapeHtml(application.name)}.</p>
+        <p class="govuk-notification-banner__heading">You can now ${application.production ? `create ${readyHere.length === 1 ? 'a production subscription key' : 'production subscription keys'}` : 'get production credentials'} for ${escapeHtml(application.name)}.</p>
         <p class="govuk-body">Approved: ${list(readyHere.map(api => api.text))}.</p>
-        <a class="govuk-button govuk-!-margin-bottom-0" href="../../applications/production/?id=${application.id}" id="get-production-credentials">${application.production ? 'Add to your production credentials' : 'Get production credentials'}</a>`, true))
+        <a class="govuk-button govuk-!-margin-bottom-0" href="../../applications/production/?id=${application.id}" id="get-production-credentials">${application.production ? `Create subscription ${keyWord(readyHere)}` : 'Get production credentials'}</a>`, true))
     } else if (doneHere.length) {
       parts.push(`<p class="govuk-body" id="production-collected">You got production credentials for ${list(doneHere.map(api => api.text))} on ${formatDate(doneHere[0].createdAt)}.
         <a class="govuk-link" href="../../applications/detail/?id=${application.id}#production">See them on the application page</a>.</p>`)
     }
   }
 
-  if (latest && latest.status === 'MORE_INFORMATION_NEEDED') {
+  // With requests for each API, each message is with its API in the list, so only what to do is here.
+  const apis = features.isOn(PER_API) ? shownApis(request, application) : []
+  const needMore = apis.filter(api => api.status === 'MORE_INFORMATION_NEEDED').map(api => api.text)
+  if (apis.length) {
+    if (needMore.length) {
+      parts.push(banner('Important', `
+        <p class="govuk-notification-banner__heading">The Data Access Team need more information about ${list(needMore)} before they can decide.</p>
+        <p class="govuk-body">Read their ${needMore.length === 1 ? 'message' : 'message for each API'} under ‘APIs in this request’. Email the information to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference, ${escapeHtml(request.reference)}.</p>`, false, 'more-information-banner'))
+    }
+  } else if (latest && latest.status === 'MORE_INFORMATION_NEEDED') {
     parts.push(banner('Important', `
       <p class="govuk-notification-banner__heading">The Data Access Team need more information before they can decide.</p>
       ${latest.note ? `<p class="govuk-body">${escapeHtml(latest.note)}</p>` : ''}
-      <p class="govuk-body">Email it to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference, ${escapeHtml(request.reference)}.</p>`))
+      <p class="govuk-body">Email it to them at <a class="govuk-link" href="mailto:${DATA_ACCESS_TEAM_EMAIL}">${DATA_ACCESS_TEAM_EMAIL}</a>, quoting your request reference, ${escapeHtml(request.reference)}.</p>`, false, 'more-information-banner'))
   } else if (latest && latest.note) {
     parts.push(`<div class="govuk-inset-text" id="decision-note">Message from the Data Access Team, ${formatDate(latest.decidedAt)}: ${escapeHtml(latest.note)}</div>`)
   }
@@ -200,11 +243,11 @@ function renderApplicationProduction () {
   if (!ready || !section || !application) return
 
   const waiting = readyApis(application)
-  // With requests for each API, the table's Get credentials links do this job, so the box is left out.
+  // With requests for each API, the table's links do this job, so the box is left out.
   ready.innerHTML = waiting.length && !features.isOn(PER_API)
     ? `<div class="govuk-inset-text">
         Production access has been approved for ${list(waiting.map(api => api.text))}.
-        <p class="govuk-body govuk-!-margin-top-2 govuk-!-margin-bottom-0"><a class="govuk-button govuk-!-margin-bottom-0" href="../production/?id=${application.id}" id="get-production-credentials">${application.production ? 'Add to your production credentials' : 'Get production credentials'}</a></p>
+        <p class="govuk-body govuk-!-margin-top-2 govuk-!-margin-bottom-0"><a class="govuk-button govuk-!-margin-bottom-0" href="../production/?id=${application.id}" id="get-production-credentials">${application.production ? `Create subscription ${keyWord(waiting)}` : 'Get production credentials'}</a></p>
       </div>`
     : ''
 
@@ -235,7 +278,7 @@ function renderAccountNotice () {
   const waiting = applications.all().filter(application => readyApis(application).length)
   if (!waiting.length) return
   heading.insertAdjacentHTML('beforebegin', banner('Production credentials ready', `
-    <p class="govuk-notification-banner__heading">Production access has been approved. You can now get production credentials for:</p>
+    <p class="govuk-notification-banner__heading">Production access has been approved. You can now get production credentials or subscription keys for:</p>
     <ul class="govuk-list">${waiting.map(application =>
       `<li><a class="govuk-notification-banner__link" href="applications/production/?id=${application.id}">${escapeHtml(application.name)}</a></li>`).join('')}</ul>`))
 }
@@ -276,11 +319,12 @@ function renderGet () {
   }
 
   document.getElementById('production-approved-apis').innerHTML = waiting.map(api => `<li>${escapeHtml(api.text)}</li>`).join('')
+  const what = `production subscription ${keyWord(waiting)}`
   document.getElementById('production-new').hidden = adding
   document.getElementById('production-adding').hidden = !adding
   if (adding) {
-    document.getElementById('production-heading').textContent = 'Add to your production credentials'
-    document.getElementById('production-generate').textContent = 'Add to production credentials'
+    document.getElementById('production-heading').textContent = `Create ${what}`
+    document.getElementById('production-generate').textContent = `Create ${what}`
   }
   document.title = `${document.getElementById('production-heading').textContent} - HMCTS API Marketplace - GOV.UK`
 
@@ -315,7 +359,7 @@ function renderGet () {
     const status = document.getElementById('create-status')
     status.hidden = false
     document.getElementById('create-status-message').textContent = adding
-      ? 'Adding to your production credentials. This can take up to a minute'
+      ? `Creating your ${what}. This can take up to a minute`
       : 'Creating your production credentials. This can take up to a minute'
     document.getElementById('create-status-dots').textContent = '...'
     document.getElementById('production-generate').disabled = true
@@ -347,7 +391,7 @@ function renderCreated () {
 
   document.getElementById('production-panel-title').textContent = regenerated
     ? 'New client secret created'
-    : secret ? 'Production credentials created' : shown ? 'Production access added' : 'Production credentials'
+    : secret ? 'Production credentials created' : shown ? `Production subscription ${keyWord(added)} created` : 'Production credentials'
   document.title = `${document.getElementById('production-panel-title').textContent} - HMCTS API Marketplace - GOV.UK`
   document.getElementById('production-client-id').textContent = production.clientId
 

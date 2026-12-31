@@ -1,9 +1,10 @@
-import { applications, answers, productionRequests, user, DUMMY_USER } from './store.js?v=3244acd46d'
-import { features } from './features.js?v=3244acd46d'
-import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_TEAM_ONLY, answerRows, label, useRows } from './triage.js?v=3244acd46d'
-import { FEATURE, answeredApis, apiStatusList, coverage, latestRequest, requestApis, shownApis, statusTag, uncovered } from './request-apis.js?v=3244acd46d'
-import { confirmationEmail, marketplaceEmail, reviewEmail } from './request-emails.js?v=3244acd46d'
-import { emailDetails } from './inactive-applications.js?v=3244acd46d'
+import { applications, answers, productionRequests, user, DUMMY_USER } from './store.js?v=111c1e29b5'
+import { features } from './features.js?v=111c1e29b5'
+import { CALL_VOLUMES, DATA_COMBINED, DATA_RECIPIENTS, ORGANISATION_TYPES, OWN_TEAM_ONLY, answerRows, label, useRows } from './triage.js?v=111c1e29b5'
+import { FEATURE, answeredApis, apiStatusList, coverage, latestRequest, requestApis, shownApis, statusTag, uncovered } from './request-apis.js?v=111c1e29b5'
+import { confirmationEmail, marketplaceEmail, reviewEmail } from './request-emails.js?v=111c1e29b5'
+import { emailDetails } from './inactive-applications.js?v=111c1e29b5'
+import { apiDecisionHtml } from './production-access.js?v=111c1e29b5'
 
 // Stands in for ProductionCredentialsController in web-api-marketplace: the same questions,
 // checks and messages, with the session and the backend replaced by browser storage.
@@ -622,7 +623,7 @@ function renderView () {
     apiList.innerHTML = apis.map(api => `
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">${escapeHtml(api.text)}</dt>
-        <dd class="govuk-summary-list__value">${statusTag(api.status)}</dd>
+        <dd class="govuk-summary-list__value">${statusTag(api.status, null, 'apim-tag--nowrap')}${apiDecisionHtml(request, api)}</dd>
       </div>`).join('')
   }
   const answersList = document.getElementById('request-answers')

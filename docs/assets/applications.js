@@ -1,8 +1,8 @@
-import { applications, answers, productionRequests } from './store.js?v=3244acd46d'
-import { features } from './features.js?v=3244acd46d'
-import { FEATURE, coverage, statusTag } from './request-apis.js?v=3244acd46d'
-import { on as selfServe, readyApis } from './production-access.js?v=3244acd46d'
-import * as inactive from './inactive-applications.js?v=3244acd46d'
+import { applications, answers, productionRequests } from './store.js?v=111c1e29b5'
+import { features } from './features.js?v=111c1e29b5'
+import { FEATURE, coverage, statusTag } from './request-apis.js?v=111c1e29b5'
+import { on as selfServe, readyApis } from './production-access.js?v=111c1e29b5'
+import * as inactive from './inactive-applications.js?v=111c1e29b5'
 
 const JOURNEY = 'new-application'
 // applications.maxPerUser in the real service's config.
@@ -621,7 +621,7 @@ function renderProductionApis (application) {
     let name = escapeHtml(api.text)
     if (ready.some(item => item.value === api.value)) {
       status = statusTag('APPROVED')
-      action = link(`../production/?id=${application.id}`, 'Get credentials', api)
+      action = link(`../production/?id=${application.id}`, keys.length ? 'Create subscription key' : 'Get credentials', api)
     } else if (entry.request) {
       status = statusTag(entry.status)
       action = viewRequest(entry)
